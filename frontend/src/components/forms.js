@@ -1,0 +1,139 @@
+// Field lists for the add / edit forms. Names match the Laravel API.
+import { opts, PAYMENT_MODES } from '../utils';
+
+export const buildingFields = [
+  { section: 'Building' },
+  { name: 'name', label: 'Building name', required: true, half: true },
+  { name: 'code', label: 'Short code', required: true, half: true, help: 'Used in invoice numbers, e.g. SKY' },
+  { name: 'address', label: 'Address', required: true },
+  { name: 'city', label: 'City', required: true, third: true },
+  { name: 'state', label: 'State', required: true, third: true },
+  { name: 'pincode', label: 'PIN code', third: true },
+  { name: 'total_floors', label: 'Total floors', type: 'number', required: true, half: true, min: 1 },
+  { name: 'total_area', label: 'Total area (sq ft)', type: 'number', half: true },
+  { name: 'status', label: 'Status', type: 'select', required: true, options: opts(['active', 'inactive']), half: true },
+  { section: 'Invoicing' },
+  { name: 'owner_name', label: 'Owner / legal entity (printed on invoices)', required: true },
+  { name: 'gstin', label: 'GSTIN', half: true },
+  { name: 'invoice_day', label: 'Invoice generation day (1–28)', type: 'number', required: true, half: true, min: 1, max: 28 },
+  { name: 'bank_details', label: 'Bank / UPI details (printed on invoices)', type: 'textarea', rows: 3 },
+  { name: 'auto_send_invoices', type: 'checkbox', label: 'Email invoices to tenants automatically', checkLabel: 'Email invoices to tenants automatically (off = keep as draft for approval)' },
+  { name: 'electricity_rate', label: 'Electricity rate (₹ / unit)', type: 'number', required: true, half: true },
+  { name: 'bill_electricity_with_rent', type: 'checkbox', checkLabel: 'Add unpaid electricity bills to the monthly rent invoice' },
+];
+
+export const buildingDefaults = {
+  status: 'active', total_floors: 1, invoice_day: 1, electricity_rate: 10, auto_send_invoices: true, bill_electricity_with_rent: true,
+};
+
+export const officeFields = [
+  { name: 'unit_no', label: 'Office / unit no.', required: true, half: true },
+  { name: 'floor', label: 'Floor', required: true, half: true, placeholder: 'Ground, 1, 2…' },
+  { name: 'carpet_area', label: 'Carpet area (sq ft)', type: 'number', required: true, half: true },
+  { name: 'super_area', label: 'Super built-up area (sq ft)', type: 'number', half: true },
+  { name: 'asking_rent', label: 'Rent (₹ / month)', type: 'number', required: true, half: true },
+  { name: 'cam_charge', label: 'Maintenance / CAM (₹ / month)', type: 'number', half: true },
+  { name: 'status', label: 'Occupancy status', type: 'select', required: true, half: true, options: opts(['available', 'in_process', 'occupied', 'notice', 'maintenance']) },
+  { name: 'furnishing', label: 'Furnishing', type: 'select', half: true, options: [{ value: 'bare_shell', label: 'Bare shell' }, { value: 'warm_shell', label: 'Warm shell' }, { value: 'furnished', label: 'Furnished' }] },
+  { name: 'parking_slots', label: 'Parking slots', type: 'number', half: true },
+  { name: 'meter_no', label: 'Electricity meter no.', half: true },
+  { name: 'amenities', label: 'Amenities', placeholder: 'AC, pantry, washroom' },
+  { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
+];
+
+/** offices: offices the tenant may take (free ones + their current ones). */
+export function tenantFields(offices, isEdit) {
+  return [
+    { section: 'Tenant' },
+    { name: 'name', label: 'Company / tenant name', required: true },
+    { name: 'contact_person', label: 'Contact person', required: true, half: true },
+    { name: 'phone', label: 'Phone', required: true, half: true },
+    { name: 'email', label: 'Email (invoices and reminders go here)', type: 'email', required: true, half: true },
+    { name: 'status', label: 'Status', type: 'select', required: true, half: true, options: opts(['active', 'notice', 'vacated']) },
+    { name: 'billing_address', label: 'Billing address', required: true },
+    { name: 'gstin', label: 'GSTIN', half: true },
+    { name: 'pan', label: 'PAN', half: true },
+    { name: 'is_interstate', type: 'checkbox', checkLabel: 'Tenant is registered in another state (charge IGST)' },
+    {
+      name: 'office_ids', label: 'Offices rented', type: 'multiselect', required: true,
+      options: offices.map((o) => ({ value: o.id, label: `${o.unit_no} · Floor ${o.floor} · ${Number(o.carpet_area)} sq ft` })),
+      emptyText: 'No available offices in this building. Add an office first.',
+    },
+    { section: 'Lease' },
+    { name: 'lease.start_date', label: 'Lease start', type: 'date', required: true, half: true },
+    { name: 'lease.end_date', label: 'Lease end', type: 'date', required: true, half: true },
+    { name: 'lease.monthly_rent', label: 'Monthly rent (₹)', type: 'number', required: true, half: true },
+    { name: 'lease.cam_charge', label: 'CAM charge (₹ / month)', type: 'number', half: true },
+    { name: 'lease.gst_rate', label: 'GST on rent (%)', type: 'number', required: true, third: true },
+    { name: 'lease.rent_due_day', label: 'Rent due day (1–28)', type: 'number', required: true, third: true, min: 1, max: 28 },
+    { name: 'lease.invoice_day', label: 'Invoice day (blank = building)', type: 'number', third: true, min: 1, max: 28 },
+    { name: 'lease.grace_days', label: 'Grace days', type: 'number', third: true },
+    { name: 'lease.tds_pct', label: 'TDS deducted by tenant (%)', type: 'number', third: true },
+    { name: 'lease.lock_in_months', label: 'Lock-in (months)', type: 'number', third: true },
+    { name: 'lease.escalation_pct', label: 'Escalation (%)', type: 'number', third: true },
+    { name: 'lease.escalation_every_months', label: 'Escalate every (months)', type: 'number', third: true },
+    { name: 'lease.notice_months', label: 'Notice period (months)', type: 'number', third: true },
+    { name: 'lease.late_fee_type', label: 'Late fee', type: 'select', half: true, options: [{ value: 'none', label: 'None' }, { value: 'flat', label: 'Flat ₹ per month' }, { value: 'percent', label: '% per month' }] },
+    { name: 'lease.late_fee_value', label: 'Late fee value', type: 'number', half: true },
+    { name: 'lease.move_out_date', label: 'Move-out date (when leaving)', type: 'date', half: true, hidden: !isEdit },
+    { name: 'lease.status', label: 'Lease status', type: 'select', half: true, options: opts(['draft', 'active', 'ended']), help: 'Draft = still being signed (office shows "In process")' },
+    { section: isEdit ? null : 'Security deposit', hidden: isEdit },
+    { name: 'deposit.amount', label: 'Deposit amount (₹)', type: 'number', half: true, hidden: isEdit },
+    { name: 'deposit.received_on', label: 'Received on', type: 'date', half: true, hidden: isEdit },
+    { name: 'deposit.mode', label: 'Mode', type: 'select', half: true, options: PAYMENT_MODES, hidden: isEdit },
+    { name: 'deposit.reference', label: 'Reference', half: true, hidden: isEdit },
+  ];
+}
+
+export const tenantDefaults = {
+  status: 'active',
+  office_ids: [],
+  lease: { gst_rate: 18, rent_due_day: 5, grace_days: 3, tds_pct: 10, lock_in_months: 0, escalation_pct: 5, escalation_every_months: 12, notice_months: 3, late_fee_type: 'none', status: 'active' },
+  deposit: {},
+};
+
+export function expenseFields({ buildings, tags, vendors, offices }) {
+  return [
+    { name: 'building_id', label: 'Building', type: 'select', required: true, options: buildings.map((b) => ({ value: b.id, label: b.name })), hidden: buildings.length === 1 },
+    { name: 'expense_date', label: 'Date', type: 'date', required: true, half: true },
+    { name: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true },
+    { name: 'description', label: 'Description', required: true, placeholder: 'e.g. Lift motor repair' },
+    { name: 'tag_ids', label: 'Tags', type: 'multiselect', required: true, options: tags.map((t) => ({ value: t.id, label: t.name, color: t.color })) },
+    { name: 'vendor_id', label: 'Vendor', type: 'select', half: true, options: vendors.map((v) => ({ value: v.id, label: `${v.name} (${v.category})` })) },
+    { name: 'office_id', label: 'For office', type: 'select', half: true, options: offices.map((o) => ({ value: o.id, label: o.unit_no })), hidden: offices.length === 0 },
+    { name: 'gst_amount', label: 'GST amount (₹)', type: 'number', third: true },
+    { name: 'payment_status', label: 'Payment', type: 'select', required: true, third: true, options: opts(['paid', 'unpaid']) },
+    { name: 'payment_mode', label: 'Mode', type: 'select', third: true, options: PAYMENT_MODES },
+  ];
+}
+
+export function contactFields(type, meta, buildings, canSeeSensitive) {
+  const vendor = type === 'vendor';
+  const cats = vendor ? meta.vendor_categories : meta.employee_roles;
+  return [
+    { name: 'name', label: vendor ? 'Name / firm name' : 'Full name', required: true, half: true },
+    { name: 'category', label: vendor ? 'Category' : 'Role', type: 'select', required: true, half: true, options: cats.map((c) => ({ value: c, label: c })) },
+    { name: 'contact_person', label: 'Contact person', half: true, hidden: !vendor },
+    { name: 'employee_code', label: 'Employee ID (auto if blank)', half: true, hidden: vendor },
+    { name: 'phone', label: 'Phone', required: true, half: true },
+    { name: 'alt_phone', label: vendor ? 'Alternate phone' : 'Alternate phone', half: true },
+    { name: 'emergency_contact', label: 'Emergency contact', half: true, hidden: vendor },
+    { name: 'email', label: 'Email', type: 'email', half: true },
+    { name: 'address', label: 'Address' },
+    { name: 'building_ids', label: vendor ? 'Buildings served (none = all)' : 'Buildings assigned', type: 'multiselect', options: buildings.map((b) => ({ value: b.id, label: b.name })) },
+    { name: 'gstin', label: 'GSTIN', half: true, hidden: !vendor },
+    { name: 'pan', label: 'PAN', half: true, hidden: !vendor },
+    { name: 'rate_info', label: 'Rates / charges', placeholder: '₹500 per visit', hidden: !vendor },
+    { name: 'amc_start', label: 'AMC start', type: 'date', third: true, hidden: !vendor },
+    { name: 'amc_end', label: 'AMC end', type: 'date', third: true, hidden: !vendor },
+    { name: 'amc_amount', label: 'AMC amount (₹)', type: 'number', third: true, hidden: !vendor },
+    { name: 'joining_date', label: 'Date of joining', type: 'date', third: true, hidden: vendor },
+    { name: 'leaving_date', label: 'Date of leaving', type: 'date', third: true, hidden: vendor },
+    { name: 'shift', label: 'Shift', third: true, placeholder: '08:00–20:00', hidden: vendor },
+    { name: 'salary', label: 'Salary (₹ / month)', type: 'number', half: true, hidden: vendor || !canSeeSensitive },
+    { name: 'bank_details', label: 'Bank / UPI details', type: 'textarea', rows: 2, hidden: !canSeeSensitive },
+    { name: 'rating', label: 'Rating (1–5)', type: 'number', half: true, min: 1, max: 5, hidden: !vendor },
+    { name: 'status', label: 'Status', type: 'select', required: true, half: true, options: opts(['active', 'inactive']) },
+    { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
+  ];
+}

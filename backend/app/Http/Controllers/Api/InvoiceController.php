@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Mail\RentReminderMail;
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\ReminderLog;
+use App\Models\Tenant;
+use App\Services\InvoiceService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+
+class InvoiceController extends ApiController
+{
+    public function __construct(private InvoiceService $service)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $q = Invoice::with(['tenant:id,name', 'building:id,name,code', 'lease.offices:id,unit_no'])
+            ->whereIn('building_id', $this->buildingIds($request))
+            ->when($request->building_id, fn ($q, $v) => $q->where('building_id', $v))
+            ->when($request->tenant_id, fn ($q, $v) => $q->where('tenant_id', $v))
+            ->when($request->from, fn ($q, $v) => $q->whereDate('issue_date', '>=', $v))
+            ->when($request->to, fn ($q, $v) => $q->whereDate('issue_date', '<=', $v))
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('invoice_no', 'like', "%{$s}%")->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', "%{$s}%"))));
+
+        match ($request->status) {
+            null, '', 'all' => null,
+            'unpaid' => $q->whereIn('status', ['sent', 'partly_paid', 'overdue']),
+            'this_month' => $q->whereBetween('issue_date', [now()->startOfMonth(), now()->endOfMonth()]),
+            default => $q->where('status', $request->status),
+        };
+
+        return $q->orderByRaw("FIELD(status,'overdue') DESC")->orderByDesc('issue_date')->orderByDesc('id')->paginate($request->integer('per_page', 50));
+    }
+
+    public function show(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+
+        return $invoice->load(['lines', 'payments', 'tenant', 'building:id,name,code,owner_name', 'lease.offices:id,unit_no']);
+    }
+
+    /** Manual invoice, e.g. a one-off charge. */
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'tenant_id' => 'required|exists:tenants,id',
+            'issue_date' => 'nullable|date',
+            'due_date' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
+            'lines' => 'required|array|min:1',
+            'lines.*.type' => 'required|in:rent,cam,electricity,late_fee,other',
+            'lines.*.description' => 'required|string|max:255',
+            'lines.*.amount' => 'required|numeric|min:0',
+            'lines.*.gst_rate' => 'nullable|numeric|min:0|max:28',
+        ]);
+        $this->ensureBuilding($request, Tenant::findOrFail($data['tenant_id'])->building_id);
+
+        return response()->json($this->service->createManual($data)->load('lines'), 201);
+    }
+
+    public function send(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+        abort_if($invoice->status === 'cancelled', 422, 'Invoice is cancelled.');
+        $ok = $this->service->send($invoice);
+
+        return ['sent' => $ok, 'invoice' => $invoice->fresh(), 'message' => $ok ? 'Invoice emailed to tenant.' : 'Invoice marked sent, but the email failed. Check mail settings.'];
+    }
+
+    public function cancel(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+        abort_if($invoice->payments()->exists(), 422, 'Delete the payments on this invoice first.');
+
+        return $this->service->cancel($invoice);
+    }
+
+    public function pdf(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+
+        return response($this->service->pdf($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $this->service->pdfFilename($invoice) . '"',
+        ]);
+    }
+
+    /** "Run now" button: same job the scheduler runs every morning. */
+    public function generate()
+    {
+        return $this->service->generateDue();
+    }
+
+    /** Manual reminder from the dashboard or tenant page. */
+    public function remind(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+        abort_unless(in_array($invoice->status, ['sent', 'partly_paid', 'overdue', 'draft'], true), 422, 'Nothing to remind: invoice is paid or cancelled.');
+        $invoice->load('tenant', 'building');
+        $kind = $invoice->due_date->isPast() && ! $invoice->due_date->isToday() ? 'overdue' : ($invoice->due_date->isToday() ? 'due_today' : 'upcoming');
+
+        try {
+            Mail::to($invoice->tenant->email)->send(new RentReminderMail($invoice, $kind));
+            $ok = true;
+        } catch (\Throwable $e) {
+            report($e);
+            $ok = false;
+        }
+        ReminderLog::create(['type' => 'manual', 'invoice_id' => $invoice->id, 'tenant_id' => $invoice->tenant_id, 'channel' => 'email', 'sent_to' => $invoice->tenant->email, 'status' => $ok ? 'sent' : 'failed']);
+
+        return ['sent' => $ok, 'message' => $ok ? "Reminder emailed to {$invoice->tenant->email}." : 'Reminder email failed. Check mail settings.'];
+    }
+
+    public function storePayment(Request $request, Invoice $invoice)
+    {
+        $this->ensureBuilding($request, $invoice->building_id);
+        abort_if($invoice->status === 'cancelled', 422, 'Invoice is cancelled.');
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:0',
+            'tds_amount' => 'nullable|numeric|min:0',
+            'paid_on' => 'required|date',
+            'mode' => 'required|in:cash,bank,upi,cheque',
+            'reference' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:500',
+        ]);
+        $this->service->recordPayment($invoice, $data, $request->user());
+
+        return $invoice->fresh(['payments', 'lines']);
+    }
+
+    public function destroyPayment(Request $request, Payment $payment)
+    {
+        $invoice = $payment->invoice;
+        $this->ensureBuilding($request, $invoice->building_id);
+        $payment->delete();
+        if ($invoice->status === 'paid') {
+            $invoice->status = 'sent';
+        }
+        $invoice->recalculate();
+
+        return $invoice->fresh('payments');
+    }
+}

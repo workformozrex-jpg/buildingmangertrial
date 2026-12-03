@@ -1,0 +1,162 @@
+# Building Manager — Laravel + React + MySQL
+
+A web app to manage office buildings: buildings → offices → tenants, rent and electricity records,
+security deposits, lease documents, automatic monthly rent invoices with reminders, maintenance
+expenses with tags, a vendor / employee directory with ID uploads, and a dashboard.
+
+```
+building-manager/
+├── database/schema.sql      MySQL 8 schema (same tables as the Laravel migrations)
+├── backend/                 Laravel 11 API (files to copy into a fresh Laravel project)
+└── frontend/                React 18 + Vite single-page app
+```
+
+---
+
+## 1. Requirements
+
+- PHP 8.2+ with `pdo_mysql`, `mbstring`, `gd` (for PDF), `fileinfo`
+- Composer 2
+- MySQL 8 (or MariaDB 10.6+)
+- Node.js 18+ and npm
+
+## 2. Backend (Laravel API)
+
+```bash
+# 1. Create a fresh Laravel 11 project next to this folder
+composer create-project laravel/laravel bm-api "^11.0"
+cd bm-api
+
+# 2. Add API token auth (Sanctum) and the PDF library
+php artisan install:api          # answer "no" if it asks to run migrations now
+composer require barryvdh/laravel-dompdf
+
+# 3. Copy this project's backend files over it (overwrite when asked)
+cp -r ../building-manager/backend/* .
+```
+
+Edit `.env`:
+
+```dotenv
+APP_TIMEZONE=Asia/Kolkata
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=building_manager
+DB_USERNAME=root
+DB_PASSWORD=your_password
+
+# Invoices and reminders are emailed. Use "log" while testing (emails go to storage/logs/laravel.log).
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=you@yourdomain.com
+MAIL_PASSWORD=app_password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=accounts@yourdomain.com
+MAIL_FROM_NAME="Your Company"
+```
+
+Create the database and tables:
+
+```bash
+mysql -u root -p -e "CREATE DATABASE building_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+php artisan migrate --seed
+php artisan serve                # API on http://127.0.0.1:8000
+```
+
+`--seed` creates the admin login, 16 default expense tags and one **sample building**
+(“Sample Tower”) with a tenant, a vendor and an employee so the screens are not empty.
+Delete the sample building's tenant and offices from the app before going live, or run
+`php artisan migrate:fresh` and seed only the admin by removing the sample block from `DatabaseSeeder.php`.
+
+> **Migrations or schema.sql?** Use the migrations (above). `database/schema.sql` is the same
+> structure in plain SQL, for review or for setting the database up by hand; don't use both.
+> It creates the same admin login.
+
+**Login:** `admin@example.com` / `password` — change it at once under Settings → Change my password.
+
+### Automatic invoices and reminders
+
+Two scheduled jobs run every day (see `routes/console.php`):
+
+| Time  | Command                     | What it does |
+|-------|-----------------------------|--------------|
+| 06:00 | `php artisan invoices:generate` | Creates the month's rent invoice for every active lease whose invoice day has arrived (pro-rata for part months, escalation applied, unpaid electricity added). Never invoices a lease twice for one month. Emails it if the building has auto-send on, otherwise keeps it as a Draft. |
+| 06:30 | `php artisan rent:reminders`    | Marks overdue invoices, then emails tenants 5 days and 1 day before the due date, on the due date, and 1, 7 and 15 days after the grace period (managers copied at 15 days). Each reminder is sent once. |
+
+On the server add **one** cron entry so Laravel's scheduler runs:
+
+```cron
+* * * * * cd /path/to/bm-api && php artisan schedule:run >> /dev/null 2>&1
+```
+
+To test without waiting: `php artisan invoices:generate --date=2027-01-01`, or click
+**Run invoice generation now** on the dashboard (admin / accountant).
+
+## 3. Frontend (React)
+
+```bash
+cd building-manager/frontend
+npm install
+npm run dev                      # http://localhost:5173  (calls the API through /api)
+```
+
+For production:
+
+```bash
+cp .env.example .env             # set VITE_API_URL=https://api.yourdomain.com/api
+npm run build                    # static files in dist/ — serve with nginx / Apache
+```
+
+If the frontend and API are on different domains, add the frontend's address to
+`allowed_origins` in the API's `config/cors.php`. Serve `dist/` with a fallback to `index.html`
+so page refreshes work (nginx: `try_files $uri /index.html;`).
+
+---
+
+## 4. What's in the app
+
+| Area | Features |
+|------|----------|
+| **Buildings** | Add / edit buildings (parent record). Each shows offices available / occupied / in process, occupancy %, monthly rent roll, outstanding rent, maintenance spend. Building documents (tax, insurance, NOC). |
+| **Offices** | Unit, floor, area, rent, ₹/sq ft, CAM, meter no. Status: Available, In process, Occupied, Notice period, Under maintenance — changed from the list, with full history. List view and colour-coded floor view. |
+| **Tenants** | Profile + lease (dates, rent, CAM, GST, due day, invoice day, grace days, escalation, TDS, lock-in, notice). Rent records ledger with payments, electricity bills (readings × rate), security deposit with deductions and refund, lease document uploads, next rent date with reminder button. |
+| **Invoices** | Auto-generated monthly, numbered `CODE/2026-27/0001` (restarts every April). GST split CGST/SGST or IGST. PDF with amount in words and bank details. Draft → Sent → Partly paid / Paid / Overdue → Cancelled. Record payments (with TDS), one-off invoices, reminders. |
+| **Maintenance** | Expenses with multiple tags, vendor, office, GST, paid/unpaid, bills uploaded. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
+| **Vendors & employees** | Carpenter, electrician, plumber etc. and staff, with phone, buildings served, rates, AMC dates, shift, salary (admin / accountant only), ID proof uploads (ID numbers encrypted and shown masked). |
+| **Dashboard** | Outstanding, due in 7 days, collected this month, occupancy, maintenance, deposits held; upcoming rent grouped Overdue / Today / 7 days / 30 days; invoice list; 12-month collections chart; spend by tag; leases ending in 90 days; AMCs and documents expiring. |
+| **Users & roles** | Admin (everything), Manager (only assigned buildings), Accountant (money), Viewer (read only). |
+
+## 5. API overview
+
+All under `/api`, token auth (`Authorization: Bearer <token>` from `POST /api/login`).
+
+```
+POST   /login                         GET  /me                POST /logout
+GET    /dashboard?building_id=
+GET    /buildings                     POST /buildings         GET|PUT|DELETE /buildings/{id}
+GET    /buildings/{id}/offices        POST /buildings/{id}/offices
+PUT    /offices/{id}                  DELETE /offices/{id}    GET  /offices/{id}/history
+GET    /tenants?building_id=&status=  POST /tenants           GET|PUT|DELETE /tenants/{id}
+POST   /tenants/{id}/electricity-bills   PUT|DELETE /electricity-bills/{id}
+PUT    /tenants/{id}/deposit
+GET    /invoices?status=&building_id=&tenant_id=&from=&to=&search=
+POST   /invoices (one-off)            GET  /invoices/{id}     GET /invoices/{id}/pdf
+POST   /invoices/{id}/send | /remind | /cancel | /payments
+DELETE /payments/{id}                 POST /invoices/generate
+GET    /expenses?building_id=&tag_id=&from=&to=   POST /expenses   PUT|DELETE /expenses/{id}
+GET    /tags   POST /tags   PUT|DELETE /tags/{id}
+GET    /contacts?type=vendor|employee&category=&building_id=   POST /contacts   PUT|DELETE /contacts/{id}
+POST   /documents (multipart: documentable_type, documentable_id, doc_type, file, id_number?, expiry_date?)
+GET    /documents/{id}/download       DELETE /documents/{id}
+GET|POST /users   PUT|DELETE /users/{id}   (admin)
+```
+
+## 6. Not included yet (planned next phase)
+
+- WhatsApp / SMS reminders (email only for now; `reminder_logs.channel` is ready for it)
+- Online rent payment links (UPI / Razorpay) and a tenant self-service portal
+- Late fees are stored on the lease and shown on it, but not added to invoices automatically
+- Tally / accounting export (all lists can be filtered; add CSV export as needed)
