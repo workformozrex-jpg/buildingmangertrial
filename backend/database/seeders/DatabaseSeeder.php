@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $admin = User::updateOrCreate(['email' => 'admin@example.com'], [
-            'name' => 'Admin', 'password' => 'password', 'role' => 'admin', 'is_active' => true,
+            'name' => 'Admin', 'password' => 'password', 'role' => 'admin', 'is_active' => true, 'must_change_password' => true,
         ]);
 
         $tags = [
@@ -68,6 +68,11 @@ class DatabaseSeeder extends Seeder
         $offices['1-A']->changeStatus('occupied', $admin->id);
         $t->deposit()->create(['amount' => 540000, 'received_on' => now()->subMonths(8)->startOfMonth(), 'mode' => 'bank', 'status' => 'held']);
         $offices['2-A']->changeStatus('in_process', $admin->id);
+
+        // Sample logins to try each role (all must choose a new password on first sign-in).
+        User::updateOrCreate(['email' => 'accountant@example.com'], ['name' => 'Sample Accountant', 'password' => 'password', 'role' => 'accountant', 'must_change_password' => true]);
+        User::updateOrCreate(['email' => 'ca@example.com'], ['name' => 'Sample CA', 'password' => 'password', 'role' => 'ca', 'must_change_password' => true]);
+        User::updateOrCreate(['email' => 'tenant@example.com'], ['name' => 'Priya Sharma (Acme)', 'password' => 'password', 'role' => 'tenant', 'tenant_id' => $t->id, 'must_change_password' => true]);
 
         $v = Contact::create(['type' => 'vendor', 'name' => 'Ravi Electricals', 'category' => 'Electrician', 'phone' => '9800000002', 'rate_info' => 'Rs. 500 per visit']);
         $v->buildings()->sync([$b->id]);

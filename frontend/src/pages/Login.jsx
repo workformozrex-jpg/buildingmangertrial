@@ -29,7 +29,7 @@ export default function Login() {
     <div className="login-wrap">
       <form className="login" onSubmit={submit}>
         <h1>Building Manager</h1>
-        <p className="muted">Sign in to manage buildings, tenants and rent.</p>
+        <p className="muted">Staff, CA and tenants sign in here with the email and password the building office gave you.</p>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />

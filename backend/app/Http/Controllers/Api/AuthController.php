@@ -14,19 +14,27 @@ class AuthController extends ApiController
         $data = $request->validate(['email' => 'required|email', 'password' => 'required']);
         $user = User::where('email', $data['email'])->first();
 
-        if (! $user || ! $user->is_active || ! Hash::check($data['password'], $user->password)) {
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'These credentials do not match our records.']);
         }
+        if (! $user->is_active) {
+            throw ValidationException::withMessages(['email' => 'This login has been switched off. Please contact the building office.']);
+        }
+        if ($user->isTenant() && ! $user->tenant) {
+            throw ValidationException::withMessages(['email' => 'This tenant login is not linked to a tenant. Please contact the building office.']);
+        }
+
+        $user->forceFill(['last_login_at' => now()])->save();
 
         return [
             'token' => $user->createToken('web')->plainTextToken,
-            'user' => $user->load('buildings:id,name'),
+            'user' => $this->present($user),
         ];
     }
 
     public function me(Request $request)
     {
-        return $request->user()->load('buildings:id,name');
+        return $this->present($request->user());
     }
 
     public function logout(Request $request)
@@ -40,10 +48,15 @@ class AuthController extends ApiController
     {
         $data = $request->validate([
             'current_password' => 'required|current_password',
-            'password' => 'required|min:8|confirmed',
+            'password' => 'required|min:8|confirmed|different:current_password',
         ]);
-        $request->user()->update(['password' => $data['password']]);
+        $request->user()->update(['password' => $data['password'], 'must_change_password' => false]);
 
-        return ['message' => 'Password changed.'];
+        return ['message' => 'Password changed.', 'user' => $this->present($request->user()->fresh())];
+    }
+
+    private function present(User $user): User
+    {
+        return $user->load(['buildings:id,name', 'tenant:id,name,building_id']);
     }
 }

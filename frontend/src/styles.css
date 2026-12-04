@@ -253,3 +253,23 @@ textarea { width: 100%; resize: vertical; }
 .toast.bad { background: var(--bad); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Roles & logins ---------- */
+.readonly-note { background: var(--info-soft); color: var(--info); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+.role-card { display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 12px 14px; font: inherit; cursor: pointer; color: var(--ink); }
+.role-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.cred { display: grid; gap: 8px; background: #f7f8fa; border-radius: 8px; padding: 14px; margin: 12px 0; }
+.cred span { display: block; font-size: 12px; color: var(--muted); }
+.cred code { font-size: 18px; font-weight: 700; letter-spacing: .04em; }
+.pw-form { display: grid; gap: 12px; max-width: 420px; }
+.form-ok { background: var(--good-soft); color: var(--good); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+
+/* ---------- Tenant portal ---------- */
+.portal { min-height: 100%; }
+.portal-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px clamp(16px, 3vw, 40px); background: var(--side); color: #fff; }
+.portal-top .muted { color: #9aa6bf; }
+.portal-top .btn { color: #fff; border-color: rgba(255,255,255,.3); }
+.brand-dark { font-weight: 700; font-size: 18px; }
+.portal-main { margin: 0 auto; }
+.pay-box .pre { white-space: pre-line; margin: 0 0 8px; font-weight: 500; }

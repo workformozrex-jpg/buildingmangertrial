@@ -193,8 +193,8 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitTex
     setErrors({});
     setMsg('');
     try {
-      await onSubmit(values);
-      onClose();
+      // onSubmit may return false to keep the form open (e.g. when it shows a follow-up screen itself).
+      if ((await onSubmit(values)) !== false) onClose();
     } catch (err) {
       setErrors(fieldErrors(err));
       setMsg(errorMessage(err));

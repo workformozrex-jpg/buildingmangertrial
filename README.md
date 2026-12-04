@@ -75,7 +75,22 @@ Delete the sample building's tenant and offices from the app before going live, 
 > structure in plain SQL, for review or for setting the database up by hand; don't use both.
 > It creates the same admin login.
 
-**Login:** `admin@example.com` / `password` — change it at once under Settings → Change my password.
+**Logins created by `--seed`** (each must choose a new password at first sign-in):
+
+| Email | Password | Access |
+|-------|----------|--------|
+| `admin@example.com` | `password` | Admin |
+| `accountant@example.com` | `password` | Accountant |
+| `ca@example.com` | `password` | CA (read-only) |
+| `tenant@example.com` | `password` | Tenant portal for the sample tenant |
+
+Delete the sample logins (Settings → Logins & access) before going live.
+
+Add to `.env` so emailed sign-in details link to your app:
+
+```dotenv
+FRONTEND_URL=https://app.yourdomain.com
+```
 
 ### Automatic invoices and reminders
 
@@ -127,14 +142,35 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Maintenance** | Expenses with multiple tags, vendor, office, GST, paid/unpaid, bills uploaded. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
 | **Vendors & employees** | Carpenter, electrician, plumber etc. and staff, with phone, buildings served, rates, AMC dates, shift, salary (admin / accountant only), ID proof uploads (ID numbers encrypted and shown masked). |
 | **Dashboard** | Outstanding, due in 7 days, collected this month, occupancy, maintenance, deposits held; upcoming rent grouped Overdue / Today / 7 days / 30 days; invoice list; 12-month collections chart; spend by tag; leases ending in 90 days; AMCs and documents expiring. |
-| **Users & roles** | Admin (everything), Manager (only assigned buildings), Accountant (money), Viewer (read only). |
+| **Logins & roles** | See the table below. Admin creates logins under Settings → Logins & access, or from a tenant's **Portal login** tab. Passwords can be generated automatically, shown once, and emailed; new logins must choose their own password at first sign-in. Logins can be switched off or reset (signs the person out everywhere). |
+| **Reports** | GST summary by month (taxable, CGST, SGST, IGST), collections and TDS, expenses; CSV downloads of the sales register, receipts & TDS and expenses for the CA (open in Excel, import into Tally). Defaults to the current financial year. |
+| **Tenant portal** | A tenant signs in and sees only their own invoices (view / download PDF), payments, electricity bills, deposit, lease documents and lease terms, plus how to pay. Draft invoices stay hidden until issued. |
+
+### Who can do what
+
+| | Admin | Manager (sub-admin) | Accountant | CA | Tenant |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Buildings it can see | All | Assigned only | All | All | Own lease only |
+| Add / edit buildings, tags | ✓ | | | | |
+| Offices, tenants, leases, electricity, vendors | ✓ | ✓ | | | |
+| Invoices, payments, deposits, expenses, uploads | ✓ | ✓ | ✓ | | |
+| Cancel invoices, delete payments, run invoicing | ✓ | | ✓ | | |
+| View everything (dashboard, ledgers, invoices) | ✓ | ✓ | ✓ | ✓ (read-only) | |
+| Reports & CSV downloads | ✓ | ✓ (own buildings) | ✓ | ✓ | |
+| Salaries & bank details | ✓ | | ✓ | ✓ | |
+| Create / reset logins | ✓ | | | | |
+| Own portal: invoices, payments, deposit, documents | | | | | ✓ |
+
+Every rule is checked by the API, not just hidden in the screens.
 
 ## 5. API overview
 
 All under `/api`, token auth (`Authorization: Bearer <token>` from `POST /api/login`).
 
 ```
-POST   /login                         GET  /me                POST /logout
+POST   /login                         GET  /me                POST /logout      POST /me/password
+GET    /portal                        GET  /portal/invoices/{id}/pdf   GET /portal/documents/{id}/download   (tenant logins)
+GET    /reports/gst-summary?from=&to=&building_id=   GET /reports/invoices.csv | payments.csv | expenses.csv
 GET    /dashboard?building_id=
 GET    /buildings                     POST /buildings         GET|PUT|DELETE /buildings/{id}
 GET    /buildings/{id}/offices        POST /buildings/{id}/offices
@@ -151,7 +187,7 @@ GET    /tags   POST /tags   PUT|DELETE /tags/{id}
 GET    /contacts?type=vendor|employee&category=&building_id=   POST /contacts   PUT|DELETE /contacts/{id}
 POST   /documents (multipart: documentable_type, documentable_id, doc_type, file, id_number?, expiry_date?)
 GET    /documents/{id}/download       DELETE /documents/{id}
-GET|POST /users   PUT|DELETE /users/{id}   (admin)
+GET|POST /users   PUT|DELETE /users/{id}   POST /users/{id}/reset-password   (admin)
 ```
 
 ## 6. Not included yet (planned next phase)

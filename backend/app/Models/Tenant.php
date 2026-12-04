@@ -72,4 +72,25 @@ class Tenant extends BaseModel
 
         return ['date' => $date->toDateString(), 'amount' => $lease->currentRent() + (float) $lease->cam_charge, 'invoice_id' => null];
     }
+
+    /** Lease, invoices with payments, electricity, deposit, documents and totals — used by the tenant page and the tenant portal. */
+    public function detail(): array
+    {
+        $this->load([
+            'building:id,name,code,address,city,owner_name,bank_details,electricity_rate',
+            'lease.offices:id,unit_no,floor,carpet_area,meter_no',
+            'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments'),
+            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no'),
+            'deposit',
+            'documents' => fn ($q) => $q->orderByDesc('created_at'),
+        ]);
+
+        $row = $this->toArray();
+        $row['next_due'] = $this->nextRentDue();
+        $row['current_rent'] = $this->lease ? $this->lease->currentRent() : null;
+        $row['outstanding'] = (float) $this->invoices->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');
+        $row['total_paid'] = (float) $this->invoices->sum('amount_paid');
+
+        return $row;
+    }
 }

@@ -9,9 +9,9 @@ import { daysFromToday, fmtDate, inr } from '../utils';
 /** Vendors (carpenter, electrician, plumber…) or employees, with ID uploads. */
 export default function Contacts({ type }) {
   const vendor = type === 'vendor';
-  const { user, can } = useAuth();
+  const { can } = useAuth();
   const toast = useToast();
-  const sensitive = ['admin', 'accountant'].includes(user.role);
+  const sensitive = can.sensitive;
   const [filters, setFilters] = useState({ category: '', building_id: '', status: 'active', search: '' });
   const [editing, setEditing] = useState(null);
   const [docsFor, setDocsFor] = useState(null);

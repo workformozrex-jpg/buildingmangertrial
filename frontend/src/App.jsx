@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { useAuth } from './auth';
+import { ROLE_LABEL, useAuth } from './auth';
 import Login from './pages/Login';
+import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import Buildings from './pages/Buildings';
 import BuildingDetail from './pages/BuildingDetail';
@@ -10,17 +11,21 @@ import TenantDetail from './pages/TenantDetail';
 import Invoices from './pages/Invoices';
 import Expenses from './pages/Expenses';
 import Contacts from './pages/Contacts';
+import Reports from './pages/Reports';
 import Settings from './pages/Settings';
+import Portal from './pages/Portal';
 
+/** [path, label, roles that see it] */
 const NAV = [
-  ['/', 'Dashboard'],
-  ['/buildings', 'Buildings'],
-  ['/tenants', 'Tenants'],
-  ['/invoices', 'Invoices'],
-  ['/expenses', 'Maintenance'],
-  ['/vendors', 'Vendors'],
-  ['/employees', 'Employees'],
-  ['/settings', 'Settings'],
+  ['/', 'Dashboard', ['admin', 'manager', 'accountant', 'ca']],
+  ['/buildings', 'Buildings', ['admin', 'manager', 'accountant', 'ca']],
+  ['/tenants', 'Tenants', ['admin', 'manager', 'accountant', 'ca']],
+  ['/invoices', 'Invoices', ['admin', 'manager', 'accountant', 'ca']],
+  ['/expenses', 'Maintenance', ['admin', 'manager', 'accountant', 'ca']],
+  ['/reports', 'Reports', ['admin', 'manager', 'accountant', 'ca']],
+  ['/vendors', 'Vendors', ['admin', 'manager', 'accountant', 'ca']],
+  ['/employees', 'Employees', ['admin', 'manager', 'accountant', 'ca']],
+  ['/settings', 'Settings', ['admin', 'manager', 'accountant', 'ca']],
 ];
 
 export default function App() {
@@ -38,18 +43,32 @@ export default function App() {
     );
   }
 
+  // First sign-in with a temporary password: choose a new one before anything else.
+  if (user.must_change_password) return <ChangePassword forced />;
+
+  // Tenants only ever see their own portal.
+  if (user.role === 'tenant') {
+    return (
+      <Routes>
+        <Route path="/portal" element={<Portal />} />
+        <Route path="/settings" element={<Portal tab="password" />} />
+        <Route path="*" element={<Navigate to="/portal" replace />} />
+      </Routes>
+    );
+  }
+
   return (
     <div className={`shell ${open ? 'nav-open' : ''}`}>
       <aside className="sidebar" onClick={() => setOpen(false)}>
         <div className="brand">Building<br />Manager</div>
         <nav>
-          {NAV.map(([to, text]) => (
+          {NAV.filter(([, , roles]) => roles.includes(user.role)).map(([to, text]) => (
             <NavLink key={to} to={to} end={to === '/'}>{text}</NavLink>
           ))}
         </nav>
         <div className="me">
           <div>{user.name}</div>
-          <div className="muted small">{user.role}</div>
+          <div className="muted small">{ROLE_LABEL[user.role] || user.role}</div>
           <button className="btn ghost small" onClick={logout}>Log out</button>
         </div>
       </aside>
@@ -58,6 +77,7 @@ export default function App() {
         <span>Building Manager</span>
       </header>
       <main className="main">
+        {user.role === 'ca' && <div className="readonly-note">You have read-only access as CA. Download accounts from <NavLink to="/reports">Reports</NavLink>.</div>}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/buildings" element={<Buildings />} />
@@ -66,10 +86,12 @@ export default function App() {
           <Route path="/tenants/:id" element={<TenantDetail />} />
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/expenses" element={<Expenses />} />
+          <Route path="/reports" element={<Reports />} />
           <Route path="/vendors" element={<Contacts type="vendor" />} />
           <Route path="/employees" element={<Contacts type="employee" />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/portal" element={<Navigate to="/" replace />} />
           <Route path="*" element={<div className="empty">Page not found.</div>} />
         </Routes>
       </main>

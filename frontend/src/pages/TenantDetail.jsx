@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import DocumentsPanel, { LEASE_DOC_TYPES } from '../components/DocumentsPanel';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
+import LoginForm from '../components/LoginForm';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label, opts, PAYMENT_MODES } from '../utils';
 
@@ -64,6 +65,7 @@ export default function TenantDetail() {
         { value: 'deposit', label: 'Security deposit' },
         { value: 'documents', label: 'Lease documents', count: t.documents.length },
         { value: 'lease', label: 'Lease terms' },
+        { value: 'access', label: 'Portal login', count: (t.logins || []).length },
       ]} />
 
       <div className="tab-body">
@@ -72,6 +74,7 @@ export default function TenantDetail() {
         {tab === 'deposit' && <Deposit tenant={t} reload={reload} />}
         {tab === 'documents' && <DocumentsPanel ownerType="tenant" ownerId={t.id} documents={t.documents} docTypes={LEASE_DOC_TYPES} onChanged={reload} />}
         {tab === 'lease' && <LeaseTerms tenant={t} />}
+        {tab === 'access' && <PortalAccess tenant={t} reload={reload} />}
       </div>
 
       {editing && <TenantForm buildingId={t.building_id} tenant={t} onClose={() => setEditing(false)} onSaved={reload} />}
@@ -281,5 +284,34 @@ function LeaseTerms({ tenant }) {
     <table className="table kv">
       <tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody>
     </table>
+  );
+}
+
+function PortalAccess({ tenant, reload }) {
+  const { can } = useAuth();
+  const [editing, setEditing] = useState(null);
+  const logins = tenant.logins || [];
+  return (
+    <>
+      <p className="muted">A portal login lets the tenant see only their own invoices (and download PDFs), payments, electricity bills, deposit and lease documents. They cannot see other tenants or change anything.</p>
+      {logins.length === 0 ? <Empty>This tenant has no portal login yet.</Empty> : (
+        <table className="table stack">
+          <thead><tr><th>Name</th><th>Email</th><th>Last sign-in</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {logins.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td><td>{u.email}</td><td>{u.last_login_at ? fmtDate(u.last_login_at) : 'Never'}</td>
+                <td><Badge status={u.is_active ? 'active' : 'inactive'} /></td>
+                <td className="row-actions">{can.admin && <button className="btn small ghost" onClick={() => setEditing({ ...u, role: 'tenant', tenant_id: tenant.id })}>Edit / reset password</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {can.admin ? (
+        <button className="btn primary" onClick={() => setEditing({ role: 'tenant', tenant_id: tenant.id, name: tenant.contact_person, email: tenant.email })}>+ Give portal access</button>
+      ) : <p className="muted small">Ask an admin to create or change portal logins.</p>}
+      {editing && <LoginForm initial={editing} onClose={() => setEditing(null)} onSaved={reload} />}
+    </>
   );
 }

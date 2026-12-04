@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\OfficeController;
+use App\Http\Controllers\Api\PortalController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\TenantRecordsController;
@@ -16,34 +18,55 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | All routes are prefixed with /api (Laravel default).
-| Roles: admin, manager (own buildings), accountant, viewer (read only).
+| Roles:
+|   admin       everything, including logins
+|   manager     sub-admin for the buildings assigned to them
+|   accountant  invoices, payments, deposits, expenses (all buildings)
+|   ca          chartered accountant: read-only + reports
+|   tenant      only /portal (their own records)
 */
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
+    // ---------- Every login ----------
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/me/password', [AuthController::class, 'changePassword']);
 
-    // ---------- Read (every role) ----------
-    Route::get('/dashboard', [DashboardController::class, 'index']);
-    Route::get('/buildings', [BuildingController::class, 'index']);
-    Route::get('/buildings/{building}', [BuildingController::class, 'show']);
-    Route::get('/buildings/{building}/offices', [OfficeController::class, 'index']);
-    Route::get('/buildings/{building}/documents', [BuildingController::class, 'documents']);
-    Route::get('/offices/{office}/history', [OfficeController::class, 'history']);
-    Route::get('/tenants', [TenantController::class, 'index']);
-    Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
-    Route::get('/invoices', [InvoiceController::class, 'index']);
-    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
-    Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
-    Route::get('/expenses', [ExpenseController::class, 'index']);
-    Route::get('/tags', [TagController::class, 'index']);
-    Route::get('/contacts/meta', [ContactController::class, 'meta']);
-    Route::get('/contacts', [ContactController::class, 'index']);
-    Route::get('/contacts/{contact}', [ContactController::class, 'show']);
-    Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
+    // ---------- Tenant portal ----------
+    Route::middleware('role:tenant')->prefix('portal')->group(function () {
+        Route::get('/', [PortalController::class, 'index']);
+        Route::get('/invoices/{invoice}/pdf', [PortalController::class, 'invoicePdf']);
+        Route::get('/documents/{document}/download', [PortalController::class, 'document']);
+    });
+
+    // ---------- Read: all office staff (admin, manager, accountant, ca) ----------
+    Route::middleware('role:admin,manager,accountant,ca')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/buildings', [BuildingController::class, 'index']);
+        Route::get('/buildings/{building}', [BuildingController::class, 'show']);
+        Route::get('/buildings/{building}/offices', [OfficeController::class, 'index']);
+        Route::get('/buildings/{building}/documents', [BuildingController::class, 'documents']);
+        Route::get('/offices/{office}/history', [OfficeController::class, 'history']);
+        Route::get('/tenants', [TenantController::class, 'index']);
+        Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
+        Route::get('/invoices', [InvoiceController::class, 'index']);
+        Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
+        Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
+        Route::get('/expenses', [ExpenseController::class, 'index']);
+        Route::get('/tags', [TagController::class, 'index']);
+        Route::get('/contacts/meta', [ContactController::class, 'meta']);
+        Route::get('/contacts', [ContactController::class, 'index']);
+        Route::get('/contacts/{contact}', [ContactController::class, 'show']);
+        Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
+
+        // Reports (scoped to the buildings each login can see)
+        Route::get('/reports/gst-summary', [ReportController::class, 'gstSummary']);
+        Route::get('/reports/invoices.csv', [ReportController::class, 'invoicesCsv']);
+        Route::get('/reports/payments.csv', [ReportController::class, 'paymentsCsv']);
+        Route::get('/reports/expenses.csv', [ReportController::class, 'expensesCsv']);
+    });
 
     // ---------- Admin + manager: property operations ----------
     Route::middleware('role:admin,manager')->group(function () {
@@ -99,6 +122,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/contacts/{contact}', [ContactController::class, 'destroy']);
         Route::get('/documents/{document}/id-number', [DocumentController::class, 'revealId']);
 
-        Route::apiResource('users', UserController::class)->except('show');
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
+        Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword']);
+        Route::delete('/users/{user}', [UserController::class, 'destroy']);
     });
 });

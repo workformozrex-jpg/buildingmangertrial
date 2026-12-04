@@ -107,23 +107,11 @@ class TenantController extends ApiController
         return response()->noContent();
     }
 
-    /** Everything the tenant page shows. */
+    /** Everything the tenant page shows, plus the tenant's portal logins. */
     private function detail(Tenant $tenant): array
     {
-        $tenant->load([
-            'building:id,name,code,electricity_rate',
-            'lease.offices:id,unit_no,floor,carpet_area,meter_no',
-            'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments'),
-            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no'),
-            'deposit',
-            'documents' => fn ($q) => $q->orderByDesc('created_at'),
-        ]);
-
-        $row = $tenant->toArray();
-        $row['next_due'] = $tenant->nextRentDue();
-        $row['current_rent'] = $tenant->lease ? $tenant->lease->currentRent() : null;
-        $row['outstanding'] = (float) $tenant->invoices->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');
-        $row['total_paid'] = (float) $tenant->invoices->sum('amount_paid');
+        $row = $tenant->detail();
+        $row['logins'] = \App\Models\User::where('tenant_id', $tenant->id)->get(['id', 'name', 'email', 'is_active', 'last_login_at']);
 
         return $row;
     }
