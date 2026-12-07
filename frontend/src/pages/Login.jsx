@@ -28,7 +28,8 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <form className="login" onSubmit={submit}>
-        <h1>Building Manager</h1>
+        <img src="/logo-full.jpg" alt="The Corporate Canvas — Your Perfect Workspace" className="login-logo" />
+        <h1>The Corporate Canvas</h1>
         <p className="muted">Staff, CA and tenants sign in here with the email and password the building office gave you.</p>
         <div className="field">
           <label htmlFor="email">Email</label>

@@ -38,7 +38,10 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 /* ---------- Shell ---------- */
 .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100%; }
 .sidebar { background: var(--side); color: var(--side-ink); padding: 22px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
-.brand { font-weight: 700; font-size: 18px; line-height: 1.15; color: #fff; padding: 0 10px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; line-height: 1.15; color: #fff; padding: 0 6px; }
+.brand img { border-radius: 8px; flex: none; }
+.brand small { display: block; font-size: 11.5px; font-weight: 500; color: #9aa6bf; margin-top: 2px; }
+.top-logo { border-radius: 6px; }
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar nav a { color: var(--side-ink); padding: 9px 12px; border-radius: 8px; font-weight: 500; }
 .sidebar nav a:hover { background: rgba(255,255,255,.07); text-decoration: none; }
@@ -273,3 +276,11 @@ textarea { width: 100%; resize: vertical; }
 .brand-dark { font-weight: 700; font-size: 18px; }
 .portal-main { margin: 0 auto; }
 .pay-box .pre { white-space: pre-line; margin: 0 0 8px; font-weight: 500; }
+
+/* ---------- Brand: The Corporate Canvas ---------- */
+.login-logo { width: 150px; height: 150px; object-fit: cover; border-radius: 16px; justify-self: center; }
+.login h1 { text-align: center; }
+.login > .muted { text-align: center; }
+.portal-brand { display: flex; align-items: center; gap: 12px; }
+.portal-brand img { border-radius: 8px; }
+.portal-me { display: flex; align-items: center; gap: 10px; }

@@ -1,3 +1,6 @@
+@if(file_exists(public_path('images/logo.jpg')))
+<p><img src="{{ $message->embed(public_path('images/logo.jpg')) }}" alt="The Corporate Canvas" width="72" height="72" style="border-radius:10px"></p>
+@endif
 <p>Dear {{ $user->name }},</p>
 
 <p>A login has been created for you{{ $user->tenant ? ' for ' . $user->tenant->name : '' }}.</p>
@@ -16,3 +19,4 @@
 @endif
 
 <p>Thank you</p>
+<p style="color:#888;font-size:12px">The Corporate Canvas — Your Perfect Workspace</p>

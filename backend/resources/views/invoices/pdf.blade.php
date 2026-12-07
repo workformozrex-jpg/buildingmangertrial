@@ -28,6 +28,9 @@
 <table class="box">
     <tr>
         <td>
+            @if(file_exists(public_path('images/logo.jpg')))
+                <img src="{{ public_path('images/logo.jpg') }}" alt="The Corporate Canvas" style="width:64px;height:64px;border-radius:8px;margin-bottom:6px">
+            @endif
             <h1>{{ $b->owner_name }}</h1>
             <div class="muted">{{ $b->name }}, {{ $b->address }}, {{ $b->city }}, {{ $b->state }} {{ $b->pincode }}</div>
             @if($b->gstin)<div>GSTIN: {{ $b->gstin }}</div>@endif
@@ -100,6 +103,7 @@
     @endif
     <p class="muted">Please pay by the due date. TDS deducted, if any, should be reported with the payment reference.</p>
     <p style="margin-top:36px">For {{ $b->owner_name }}<br><br>Authorised signatory</p>
+    <p class="muted" style="margin-top:24px;font-size:10px">The Corporate Canvas — Your Perfect Workspace</p>
 </div>
 </body>
 </html>

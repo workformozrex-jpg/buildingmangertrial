@@ -60,7 +60,7 @@ export default function App() {
   return (
     <div className={`shell ${open ? 'nav-open' : ''}`}>
       <aside className="sidebar" onClick={() => setOpen(false)}>
-        <div className="brand">Building<br />Manager</div>
+        <div className="brand"><img src="/logo.jpg" alt="" width="44" height="44" /><span>The Corporate Canvas<small>Your Perfect Workspace</small></span></div>
         <nav>
           {NAV.filter(([, , roles]) => roles.includes(user.role)).map(([to, text]) => (
             <NavLink key={to} to={to} end={to === '/'}>{text}</NavLink>
@@ -74,7 +74,8 @@ export default function App() {
       </aside>
       <header className="topbar">
         <button className="icon-btn" aria-label="Menu" onClick={() => setOpen((o) => !o)}>☰</button>
-        <span>Building Manager</span>
+        <img src="/logo.jpg" alt="" width="28" height="28" className="top-logo" />
+        <span>The Corporate Canvas</span>
       </header>
       <main className="main">
         {user.role === 'ca' && <div className="readonly-note">You have read-only access as CA. Download accounts from <NavLink to="/reports">Reports</NavLink>.</div>}

@@ -18,11 +18,17 @@ export default function Portal({ tab: startTab }) {
   return (
     <div className="portal">
       <header className="portal-top">
-        <div>
-          <div className="brand-dark">{t?.building?.name || 'Tenant portal'}</div>
-          <div className="muted small">{user.name}</div>
+        <div className="portal-brand">
+          <img src="/logo.jpg" alt="" width="40" height="40" />
+          <div>
+            <div className="brand-dark">The Corporate Canvas</div>
+            <div className="muted small">{t?.building?.name ? `${t.building.name} · ` : ''}Tenant portal</div>
+          </div>
         </div>
-        <button className="btn ghost small" onClick={logout}>Log out</button>
+        <div className="portal-me">
+          <span className="small">{user.name}</span>
+          <button className="btn ghost small" onClick={logout}>Log out</button>
+        </div>
       </header>
       <main className="main portal-main">
         {loading && !t ? <Loading /> : error ? <div className="form-error">{error}</div> : <PortalBody t={t} tab={tab} setTab={setTab} pdf={pdf} doc={doc} />}

@@ -1,4 +1,6 @@
-# Building Manager — Laravel + React + MySQL
+# The Corporate Canvas — Laravel + React + MySQL
+
+*Your Perfect Workspace.* Office building management: buildings, tenants, rent, invoices and maintenance.
 
 A web app to manage office buildings: buildings → offices → tenants, rent and electricity records,
 security deposits, lease documents, automatic monthly rent invoices with reminders, maintenance
@@ -38,6 +40,7 @@ cp -r ../building-manager/backend/* .
 Edit `.env`:
 
 ```dotenv
+APP_NAME="The Corporate Canvas"
 APP_TIMEZONE=Asia/Kolkata
 
 DB_CONNECTION=mysql
