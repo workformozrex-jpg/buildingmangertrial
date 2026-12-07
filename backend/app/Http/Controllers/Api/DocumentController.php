@@ -18,7 +18,7 @@ class DocumentController extends ApiController
             'documentable_type' => ['required', Rule::in(array_keys(Document::OWNER_TYPES))],
             'documentable_id' => 'required|integer',
             'doc_type' => 'required|string|max:50',
-            'file' => 'required|file|max:20480|mimes:pdf,jpg,jpeg,png,webp,doc,docx',
+            'file' => 'required|file|max:20480|mimes:pdf,jpg,jpeg,png,webp,heic,heif,doc,docx',
             'id_number' => 'nullable|string|max:50',
             'expiry_date' => 'nullable|date',
         ]);

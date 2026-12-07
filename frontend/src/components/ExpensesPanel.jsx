@@ -4,6 +4,7 @@ import { useAuth } from '../auth';
 import DocumentsPanel from './DocumentsPanel';
 import { expenseFields } from './forms';
 import { defaultSource, splitSource, useMoneySources } from './money';
+import PhotoPicker, { uploadFiles } from './PhotoPicker';
 import { BillPaymentsModal, BillPayModal, paidByText } from './BillPayments';
 import { Badge, Confirm, Empty, FormModal, Loading, Modal, useLoad, useToast } from './ui';
 import { fmtDate, inr, today } from '../utils';
@@ -93,7 +94,7 @@ export default function ExpensesPanel({ buildingId, buildings }) {
                       <td className="small">{paidByText(e)}</td>
                       <td className="row-actions">
                         {can.money && Number(e.balance) > 0 && <button className="btn small primary" onClick={() => setPaying(e)}>{Number(e.amount_paid) > 0 ? 'Pay rest' : 'Pay'}</button>}
-                        <button className="btn small ghost" onClick={() => setBills(e)}>Bills ({e.documents?.length || 0})</button>
+                        <button className="btn small ghost" onClick={() => setBills(e)}>Photos ({e.documents?.length || 0})</button>
                         {can.money && <button className="btn small ghost" onClick={() => setEditing({ ...e, expense_date: e.expense_date.slice(0, 10), tag_ids: e.tags.map((t) => t.id) })}>Edit</button>}
                         {can.money && <button className="btn small ghost danger-text" onClick={() => setDeleting(e)}>Delete</button>}
                       </td>
@@ -107,7 +108,7 @@ export default function ExpensesPanel({ buildingId, buildings }) {
       )}
 
       {editing && tags && vendors && offices && sources && (
-        <FormModal title={editing.id ? 'Edit expense' : 'Add maintenance expense'} wide
+        <FormModal title={editing.id ? 'Edit bill' : 'Add maintenance bill'} wide
           fields={(v) => {
             const b = v.building_id || buildingId;
             if (String(b || '') !== String(srcBuilding || '')) setTimeout(() => setPickedBuilding(b), 0);
@@ -115,12 +116,16 @@ export default function ExpensesPanel({ buildingId, buildings }) {
           }}
           initial={editing.id || !formBuilding ? editing : { ...editing, source: defaultSource(sources), payment_mode: 'bank' }}
           onSubmit={async (v) => {
-            const payload = { ...splitSource(v), building_id: v.building_id || buildingId };
-            if (editing.id) await api.put(`/expenses/${editing.id}`, payload); else await api.post('/expenses', payload);
-            toast('Expense saved.');
+            const { photos = [], ...rest } = v;
+            const payload = { ...splitSource(rest), building_id: v.building_id || buildingId };
+            const { data: saved } = editing.id ? await api.put(`/expenses/${editing.id}`, payload) : await api.post('/expenses', payload);
+            const failed = photos.length ? await uploadFiles('expense', saved.id || editing.id, photos) : 0;
+            toast(failed ? `Bill saved, but ${failed} photo${failed > 1 ? 's' : ''} could not be uploaded. Try again from "Bills".` : photos.length ? `Bill saved with ${photos.length} photo${photos.length > 1 ? 's' : ''}.` : 'Bill saved.', failed ? 'bad' : undefined);
             reload();
           }}
-          onClose={() => { setEditing(null); setPickedBuilding(null); }} />
+          onClose={() => { setEditing(null); setPickedBuilding(null); }}>
+          {(v, setV) => <PhotoPicker files={v.photos || []} onChange={(photos) => setV((o) => ({ ...o, photos }))} label={editing.id ? 'Add more photos of the bill' : 'Photos of the bill'} />}
+        </FormModal>
       )}
       {paying && <BillPayModal bill={paying} onClose={() => setPaying(null)} onSaved={reload} />}
       {payments && <BillPaymentsModal bill={payments} onClose={() => setPayments(null)} onChanged={reload} onPay={setPaying} />}
