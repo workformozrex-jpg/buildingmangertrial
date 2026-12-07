@@ -1,7 +1,7 @@
 /** ₹1,25,000 (Indian digit grouping). */
 export function inr(value, decimals = 0) {
   const n = Number(value || 0);
-  return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return (n < 0 ? '−₹' : '₹') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 /** 2026-12-04 → 04-12-2026 */

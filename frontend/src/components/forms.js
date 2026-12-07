@@ -1,5 +1,6 @@
 // Field lists for the add / edit forms. Names match the Laravel API.
 import { opts, PAYMENT_MODES } from '../utils';
+import { sourceField } from './money';
 
 const SPACE_TYPES = [
   { value: 'private_office', label: 'Private office' },
@@ -109,7 +110,7 @@ export const tenantDefaults = {
   deposit: {},
 };
 
-export function expenseFields({ buildings, tags, vendors, offices }) {
+export function expenseFields({ buildings, tags, vendors, offices, sources, paid = true }) {
   return [
     { name: 'building_id', label: 'Building', type: 'select', required: true, options: buildings.map((b) => ({ value: b.id, label: b.name })), hidden: buildings.length === 1 },
     { name: 'expense_date', label: 'Date', type: 'date', required: true, half: true },
@@ -121,6 +122,8 @@ export function expenseFields({ buildings, tags, vendors, offices }) {
     { name: 'gst_amount', label: 'GST amount (₹)', type: 'number', third: true },
     { name: 'payment_status', label: 'Payment', type: 'select', required: true, third: true, options: opts(['paid', 'unpaid']) },
     { name: 'payment_mode', label: 'Mode', type: 'select', third: true, options: PAYMENT_MODES },
+    { ...sourceField(sources, { label: 'Paid from' }), hidden: !paid || !(sources?.accounts?.length || sources?.partners?.length),
+      help: 'The building\'s bank account, or a partner who paid from their own pocket (it goes on their ledger).' },
   ];
 }
 

@@ -4,6 +4,7 @@ import api, { downloadFile, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { fmtDate, fmtMonth, inr, PAYMENT_MODES, today, daysFromToday } from '../utils';
 import { Badge, Confirm, Empty, FormModal, Modal, useLoad, useToast } from './ui';
+import { defaultSource, sourceField, splitSource, useMoneySources, viaText } from './money';
 
 const pdfName = (inv) => `Invoice-${inv.invoice_no.replace(/\//g, '-')}.pdf`;
 
@@ -90,6 +91,7 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
 
 export function PaymentModal({ invoice, onClose, onSaved }) {
   const toast = useToast();
+  const { data: sources } = useMoneySources(invoice.building_id);
   const tdsPct = Number(invoice.lease?.tds_pct ?? 10);
   const taxable = Number(invoice.subtotal || 0);
   const fields = [
@@ -97,13 +99,15 @@ export function PaymentModal({ invoice, onClose, onSaved }) {
     { name: 'tds_amount', label: 'TDS deducted (₹)', type: 'number', half: true, help: `${tdsPct}% of rent before GST ≈ ${inr(taxable * tdsPct / 100)}` },
     { name: 'paid_on', label: 'Payment date', type: 'date', required: true, half: true },
     { name: 'mode', label: 'Mode', type: 'select', options: PAYMENT_MODES, required: true, half: true },
+    sourceField(sources, { label: 'Received into' }),
     { name: 'reference', label: 'Reference (UTR / cheque no.)' },
     { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
   ];
+  if (!sources) return null;
   return (
     <FormModal title={`Record payment — ${invoice.invoice_no}`} fields={fields}
-      initial={{ amount: invoice.balance, tds_amount: 0, paid_on: today(), mode: 'bank' }}
-      onSubmit={async (v) => { await api.post(`/invoices/${invoice.id}/payments`, v); toast('Payment recorded.'); onSaved?.(); }}
+      initial={{ amount: invoice.balance, tds_amount: 0, paid_on: today(), mode: 'bank', source: defaultSource(sources) }}
+      onSubmit={async (v) => { await api.post(`/invoices/${invoice.id}/payments`, splitSource(v)); toast('Payment recorded.'); onSaved?.(); }}
       onClose={onClose} submitText="Save payment" />
   );
 }
@@ -152,11 +156,11 @@ export function InvoiceView({ id, onClose, onChanged }) {
           <h3>Payments</h3>
           {inv.payments.length === 0 ? <p className="muted">No payments recorded.</p> : (
             <table className="table">
-              <thead><tr><th>Date</th><th>Mode</th><th>Reference</th><th className="num">Amount</th><th className="num">TDS</th><th /></tr></thead>
+              <thead><tr><th>Date</th><th>Mode</th><th>Received into</th><th>Reference</th><th className="num">Amount</th><th className="num">TDS</th><th /></tr></thead>
               <tbody>
                 {inv.payments.map((p) => (
                   <tr key={p.id}>
-                    <td>{fmtDate(p.paid_on)}</td><td>{p.mode}</td><td>{p.reference || '—'}</td>
+                    <td>{fmtDate(p.paid_on)}</td><td>{p.mode}</td><td>{viaText(p)}</td><td>{p.reference || '—'}</td>
                     <td className="num">{inr(p.amount, 2)}</td><td className="num">{inr(p.tds_amount, 2)}</td>
                     <td>{can.correct && <button className="btn small ghost danger-text" onClick={() => deletePayment(p)}>Delete</button>}</td>
                   </tr>

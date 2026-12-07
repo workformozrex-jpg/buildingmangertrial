@@ -6,6 +6,7 @@ use App\Models\Building;
 use App\Models\Contact;
 use App\Models\Expense;
 use App\Models\Office;
+use App\Models\Partner;
 use App\Models\Tag;
 use App\Models\Tenant;
 use App\Models\User;
@@ -82,9 +83,16 @@ class DatabaseSeeder extends Seeder
         Contact::create(['type' => 'employee', 'name' => 'Suresh Kumar', 'category' => 'Security guard', 'phone' => '9800000003', 'employee_code' => 'EMP0001', 'shift' => '08:00-20:00', 'joining_date' => now()->subYear()])
             ->buildings()->sync([$b->id]);
 
+        // Partners of the building (shares add up to 100%) and its company bank account.
+        $p1 = Partner::create(['name' => 'Rajesh Gupta', 'phone' => '9800000011', 'pan' => 'ABCPG1234K']);
+        $p2 = Partner::create(['name' => 'Anita Verma', 'phone' => '9800000012', 'pan' => 'ABCPV5678L']);
+        $b->partners()->sync([$p1->id => ['share_pct' => 60], $p2->id => ['share_pct' => 40]]);
+        $b->bankAccounts()->create(['name' => 'Sample Tower current a/c', 'bank_name' => 'HDFC Bank', 'account_no' => '50200012345678', 'ifsc' => 'HDFC0000123', 'is_default' => true]);
+
         $e = Expense::create([
             'building_id' => $b->id, 'vendor_id' => $v->id, 'expense_date' => now()->subDays(3),
-            'description' => 'Lobby lighting repair', 'amount' => 4500, 'payment_status' => 'paid', 'payment_mode' => 'upi', 'created_by' => $admin->id,
+            'description' => 'Lobby lighting repair', 'amount' => 4500, 'payment_status' => 'paid', 'payment_mode' => 'upi',
+            'partner_id' => $p2->id, 'created_by' => $admin->id,
         ]);
         $e->tags()->sync(Tag::where('name', 'Electrical')->pluck('id'));
     }

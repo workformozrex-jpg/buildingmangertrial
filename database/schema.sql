@@ -411,6 +411,102 @@ SET FOREIGN_KEY_CHECKS = 1;
 ALTER TABLE users ADD CONSTRAINT fk_users_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE SET NULL;
 ALTER TABLE users ADD CONSTRAINT fk_users_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;
 
+-- ---------- Building partners, bank accounts and ledgers ----------
+CREATE TABLE partners (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name         VARCHAR(255) NOT NULL,
+  phone        VARCHAR(20) NULL,
+  email        VARCHAR(255) NULL,
+  pan          VARCHAR(20) NULL,
+  address      VARCHAR(500) NULL,
+  bank_name    VARCHAR(100) NULL,
+  bank_account VARCHAR(40) NULL,
+  ifsc         VARCHAR(20) NULL,
+  notes        VARCHAR(1000) NULL,
+  created_at   TIMESTAMP NULL,
+  updated_at   TIMESTAMP NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE building_partner (            -- shares of one building add up to 100
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  building_id BIGINT UNSIGNED NOT NULL,
+  partner_id  BIGINT UNSIGNED NOT NULL,
+  share_pct   DECIMAL(6,3) NOT NULL,
+  created_at  TIMESTAMP NULL,
+  updated_at  TIMESTAMP NULL,
+  UNIQUE (building_id, partner_id),
+  FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE,
+  FOREIGN KEY (partner_id)  REFERENCES partners(id)  ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE bank_accounts (               -- company bank account(s) of each building
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  building_id     BIGINT UNSIGNED NOT NULL,
+  name            VARCHAR(100) NOT NULL,
+  bank_name       VARCHAR(100) NULL,
+  account_no      VARCHAR(40) NULL,
+  ifsc            VARCHAR(20) NULL,
+  opening_balance DECIMAL(14,2) NOT NULL DEFAULT 0,
+  opening_date    DATE NULL,
+  is_default      TINYINT(1) NOT NULL DEFAULT 0,
+  created_at      TIMESTAMP NULL,
+  updated_at      TIMESTAMP NULL,
+  FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Where rent went / who paid an expense: a company bank account OR a partner's own pocket
+ALTER TABLE payments
+  ADD COLUMN bank_account_id BIGINT UNSIGNED NULL AFTER mode,
+  ADD COLUMN partner_id      BIGINT UNSIGNED NULL AFTER bank_account_id,
+  ADD FOREIGN KEY (bank_account_id) REFERENCES bank_accounts(id) ON DELETE SET NULL,
+  ADD FOREIGN KEY (partner_id)      REFERENCES partners(id)      ON DELETE SET NULL;
+ALTER TABLE expenses
+  ADD COLUMN bank_account_id BIGINT UNSIGNED NULL AFTER payment_mode,
+  ADD COLUMN partner_id      BIGINT UNSIGNED NULL AFTER bank_account_id,
+  ADD FOREIGN KEY (bank_account_id) REFERENCES bank_accounts(id) ON DELETE SET NULL,
+  ADD FOREIGN KEY (partner_id)      REFERENCES partners(id)      ON DELETE SET NULL;
+
+CREATE TABLE profit_runs (                 -- profit of a period split between partners by share
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  building_id BIGINT UNSIGNED NOT NULL,
+  period_from DATE NOT NULL,
+  period_to   DATE NOT NULL,
+  income      DECIMAL(14,2) NOT NULL DEFAULT 0,
+  expenses    DECIMAL(14,2) NOT NULL DEFAULT 0,
+  profit      DECIMAL(14,2) NOT NULL,
+  notes       VARCHAR(500) NULL,
+  created_by  BIGINT UNSIGNED NULL,
+  created_at  TIMESTAMP NULL,
+  updated_at  TIMESTAMP NULL,
+  INDEX (building_id, period_from),
+  FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE,
+  FOREIGN KEY (created_by)  REFERENCES users(id)     ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE partner_entries (
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  building_id     BIGINT UNSIGNED NOT NULL,
+  partner_id      BIGINT UNSIGNED NOT NULL,
+  entry_date      DATE NOT NULL,
+  type            ENUM('paid_in','payout','profit_share','adjustment') NOT NULL,
+  amount          DECIMAL(14,2) NOT NULL,      -- adjustment: + credit to partner, - debit
+  bank_account_id BIGINT UNSIGNED NULL,
+  profit_run_id   BIGINT UNSIGNED NULL,
+  mode            ENUM('cash','bank','upi','cheque') NULL,
+  reference       VARCHAR(100) NULL,
+  description     VARCHAR(255) NULL,
+  created_by      BIGINT UNSIGNED NULL,
+  created_at      TIMESTAMP NULL,
+  updated_at      TIMESTAMP NULL,
+  INDEX (partner_id, entry_date),
+  INDEX (building_id, entry_date),
+  FOREIGN KEY (building_id)     REFERENCES buildings(id)     ON DELETE CASCADE,
+  FOREIGN KEY (partner_id)      REFERENCES partners(id)      ON DELETE CASCADE,
+  FOREIGN KEY (bank_account_id) REFERENCES bank_accounts(id) ON DELETE SET NULL,
+  FOREIGN KEY (profit_run_id)   REFERENCES profit_runs(id)   ON DELETE CASCADE,
+  FOREIGN KEY (created_by)      REFERENCES users(id)         ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 -- ---------- Starter data ----------
 -- Admin login: admin@example.com / password   (change it after first login)
 INSERT INTO users (name, email, password, role, created_at, updated_at) VALUES

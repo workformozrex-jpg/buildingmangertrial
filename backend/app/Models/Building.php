@@ -50,6 +50,16 @@ class Building extends BaseModel
         return $this->belongsToMany(Contact::class);
     }
 
+    public function partners(): BelongsToMany
+    {
+        return $this->belongsToMany(Partner::class)->withPivot('id', 'share_pct')->withTimestamps()->orderByDesc('building_partner.share_pct');
+    }
+
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(BankAccount::class)->orderByDesc('is_default')->orderBy('name');
+    }
+
     /** Office counts, rent roll and dues for the building summary cards. */
     public function summary(): array
     {

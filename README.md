@@ -202,6 +202,7 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Website & office photos** | Each office has **Photos** in the app (Buildings → building → Offices): upload up to 20 photos, set the cover, add captions. Offices marked **Available** with "Show on website" ticked appear on the website's Available offices page with their photos, type, area, seats, floor, furnishing, parking, amenities and description. When an office is let, it disappears from the website automatically. Enquiry buttons open WhatsApp, phone or email with the office details filled in. |
 | **Companies** | A client with offices in several buildings is one **company** with one tenant record per building (each building keeps issuing its own GST invoices). The company page shows every premises, combined rent, outstanding and deposits, one statement of all invoices and payments, and its portal logins. Tenants list and Invoices can be filtered by company. A **company portal login** sees all premises, with a switcher. |
 | **Move to another building** | On a tenant's page: pick the new building, offices and move date. The old lease ends the day before (last invoice pro-rata, offices back to Available), a new tenant record starts in the new building, the deposit is transferred (less any deductions), refunded or left, and the portal login moves across. Both records are grouped under the same company, so the full history stays together. If the old office's full-month invoice was already raised, you're told which one to cancel or adjust. |
+| **Partners & ledgers** | Each building has **partners** with their **share %** (must add up to 100%) and one or more **company bank accounts** (Buildings → building → **Partners & ledger**). When you record rent, choose **Received into**: a company bank account, or a partner who took it personally. When you record an expense, choose **Paid from**: a bank account, or a partner who paid from their own pocket. **Building ledger**: every rupee in and out with the bank account or partner it went through, rent received, expenses, net profit, bank balances, and money not yet split. **Split profit**: pick a period, the app works out rent received minus expenses (editable, e.g. for GST still to pay), splits it by share and posts each partner's share to their ledger. Record **payouts** to partners and money **paid in** by partners. **Partner profile** (Partners page): details, share in each building, and a ledger with running balance — positive means the building owes the partner, negative means the partner holds building money. |
 | **Tenant portal** | A tenant signs in and sees only their own invoices (view / download PDF), payments, electricity bills, deposit, lease documents and lease terms, plus how to pay. Draft invoices stay hidden until issued. |
 
 ### Who can do what
@@ -216,6 +217,9 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | View everything (dashboard, ledgers, invoices) | ✓ | ✓ | ✓ | ✓ (read-only) | |
 | Reports & CSV downloads | ✓ | ✓ (own buildings) | ✓ | ✓ | |
 | Salaries & bank details | ✓ | | ✓ | ✓ | |
+| Partner & building ledgers (view) | ✓ | | ✓ | ✓ | |
+| Partner payouts, paid in, profit splits | ✓ | | ✓ | | |
+| Partners, shares, bank accounts (set up) | ✓ | | | | |
 | Create / reset logins | ✓ | | | | |
 | Own portal: invoices, payments, deposit, documents | | | | | ✓ |
 
@@ -249,6 +253,12 @@ POST   /documents (multipart: documentable_type, documentable_id, doc_type, file
 GET    /documents/{id}/download       DELETE /documents/{id}
 GET|POST /users   PUT|DELETE /users/{id}   POST /users/{id}/reset-password   (admin)
 GET|POST /companies   GET|PUT|DELETE /companies/{id}   POST /companies/{id}/tenants   DELETE /companies/{id}/tenants/{tenant}
+GET|POST /partners   GET|PUT|DELETE /partners/{id}?building_id=     (profile, shares, ledger)
+PUT    /buildings/{id}/partners   (partners: [{partner_id, share_pct}], total 100)
+GET    /buildings/{id}/money-sources   POST /buildings/{id}/bank-accounts   PUT|DELETE /bank-accounts/{id}
+GET    /buildings/{id}/ledger?from=&to=   POST /buildings/{id}/partner-entries (paid_in|payout|adjustment)   DELETE /partner-entries/{id}
+GET    /buildings/{id}/profit-preview?from=&to=   POST /buildings/{id}/profit-runs   DELETE /profit-runs/{id}
+(payments and expenses take bank_account_id OR partner_id; blank = the building's default account)
 POST   /tenants/{id}/move   (building_id, office_ids, move_date, monthly_rent, cam_charge, end_date, deposit_action, deductions, move_logins)
 ```
 

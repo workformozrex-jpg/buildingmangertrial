@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import DocumentsPanel from '../components/DocumentsPanel';
 import ExpensesPanel from '../components/ExpensesPanel';
+import BuildingLedger from '../components/BuildingLedger';
 import { buildingFields, officeFields } from '../components/forms';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
@@ -15,7 +16,8 @@ export default function BuildingDetail() {
   const { id } = useParams();
   const { can } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState('offices');
+  const [sp] = useSearchParams();
+  const [tab, setTab] = useState(sp.get('tab') || 'offices');
   const [editing, setEditing] = useState(false);
   const { data: b, loading, error, reload } = useLoad(() => api.get(`/buildings/${id}`).then((r) => r.data), [id]);
 
@@ -46,6 +48,7 @@ export default function BuildingDetail() {
         { value: 'maintenance', label: 'Maintenance' },
         { value: 'invoices', label: 'Invoices' },
         { value: 'documents', label: 'Documents' },
+        ...(can.sensitive ? [{ value: 'ledger', label: 'Partners & ledger' }] : []),
       ]} />
 
       <div className="tab-body">
@@ -54,6 +57,7 @@ export default function BuildingDetail() {
         {tab === 'maintenance' && <ExpensesPanel buildingId={b.id} />}
         {tab === 'invoices' && <BuildingInvoices buildingId={b.id} />}
         {tab === 'documents' && <BuildingDocs building={b} />}
+        {tab === 'ledger' && can.sensitive && <BuildingLedger building={b} />}
       </div>
 
       {editing && (

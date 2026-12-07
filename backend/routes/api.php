@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BuildingController;
+use App\Http\Controllers\Api\BuildingFinanceController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\DashboardController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\OfficeController;
 use App\Http\Controllers\Api\OfficePhotoController;
+use App\Http\Controllers\Api\PartnerController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
@@ -26,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 |   admin       everything, including logins
 |   manager     sub-admin for the buildings assigned to them
 |   accountant  invoices, payments, deposits, expenses (all buildings)
-|   ca          chartered accountant: read-only + reports
+|   ca          chartered accountant: read-only + reports + partner ledgers
 |   tenant      only /portal (their own records)
 */
 
@@ -72,12 +74,29 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/contacts', [ContactController::class, 'index']);
         Route::get('/contacts/{contact}', [ContactController::class, 'show']);
         Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
+        Route::get('/buildings/{building}/money-sources', [BuildingFinanceController::class, 'moneySources']);
 
         // Reports (scoped to the buildings each login can see)
         Route::get('/reports/gst-summary', [ReportController::class, 'gstSummary']);
         Route::get('/reports/invoices.csv', [ReportController::class, 'invoicesCsv']);
         Route::get('/reports/payments.csv', [ReportController::class, 'paymentsCsv']);
         Route::get('/reports/expenses.csv', [ReportController::class, 'expensesCsv']);
+    });
+
+    // ---------- Partners and ledgers: read (admin, accountant, CA) ----------
+    Route::middleware('role:admin,accountant,ca')->group(function () {
+        Route::get('/partners', [PartnerController::class, 'index']);
+        Route::get('/partners/{partner}', [PartnerController::class, 'show']);
+        Route::get('/buildings/{building}/ledger', [BuildingFinanceController::class, 'ledger']);
+        Route::get('/buildings/{building}/profit-preview', [BuildingFinanceController::class, 'profitPreview']);
+    });
+
+    // ---------- Partners and ledgers: record money (admin, accountant) ----------
+    Route::middleware('role:admin,accountant')->group(function () {
+        Route::post('/buildings/{building}/partner-entries', [BuildingFinanceController::class, 'storeEntry']);
+        Route::delete('/partner-entries/{entry}', [BuildingFinanceController::class, 'destroyEntry']);
+        Route::post('/buildings/{building}/profit-runs', [BuildingFinanceController::class, 'storeProfitRun']);
+        Route::delete('/profit-runs/{run}', [BuildingFinanceController::class, 'destroyProfitRun']);
     });
 
     // ---------- Admin + manager: property operations ----------
@@ -137,6 +156,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/buildings', [BuildingController::class, 'store']);
         Route::put('/buildings/{building}', [BuildingController::class, 'update']);
         Route::delete('/buildings/{building}', [BuildingController::class, 'destroy']);
+
+        // Partners, their shares and the company bank accounts of each building
+        Route::post('/partners', [PartnerController::class, 'store']);
+        Route::put('/partners/{partner}', [PartnerController::class, 'update']);
+        Route::delete('/partners/{partner}', [PartnerController::class, 'destroy']);
+        Route::put('/buildings/{building}/partners', [BuildingFinanceController::class, 'saveShares']);
+        Route::post('/buildings/{building}/bank-accounts', [BuildingFinanceController::class, 'storeAccount']);
+        Route::put('/bank-accounts/{account}', [BuildingFinanceController::class, 'updateAccount']);
+        Route::delete('/bank-accounts/{account}', [BuildingFinanceController::class, 'destroyAccount']);
 
         Route::post('/tags', [TagController::class, 'store']);
         Route::put('/tags/{tag}', [TagController::class, 'update']);

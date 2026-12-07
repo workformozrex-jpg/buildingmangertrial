@@ -231,6 +231,8 @@ class InvoiceService
                 'tds_amount' => $data['tds_amount'] ?? 0,
                 'paid_on' => $data['paid_on'],
                 'mode' => $data['mode'],
+                'bank_account_id' => $data['bank_account_id'] ?? null,
+                'partner_id' => $data['partner_id'] ?? null,
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'recorded_by' => $user?->id,

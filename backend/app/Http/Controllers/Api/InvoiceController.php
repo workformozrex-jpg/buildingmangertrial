@@ -42,7 +42,7 @@ class InvoiceController extends ApiController
     {
         $this->ensureBuilding($request, $invoice->building_id);
 
-        return $invoice->load(['lines', 'payments', 'tenant', 'building:id,name,code,owner_name', 'lease.offices:id,unit_no']);
+        return $invoice->load(['lines', 'payments.bankAccount:id,name', 'payments.partner:id,name', 'tenant', 'building:id,name,code,owner_name', 'lease.offices:id,unit_no']);
     }
 
     /** Manual invoice, e.g. a one-off charge. */
@@ -126,9 +126,12 @@ class InvoiceController extends ApiController
             'tds_amount' => 'nullable|numeric|min:0',
             'paid_on' => 'required|date',
             'mode' => 'required|in:cash,bank,upi,cheque',
+            'bank_account_id' => 'nullable|integer',
+            'partner_id' => 'nullable|integer',
             'reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
         ]);
+        $data = $this->moneySource($data, $invoice->building_id) + $data;
         $this->service->recordPayment($invoice, $data, $request->user());
 
         return $invoice->fresh(['payments', 'lines']);

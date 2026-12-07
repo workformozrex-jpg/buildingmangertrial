@@ -24,7 +24,7 @@ class ExpenseController extends ApiController
             ->get();
 
         return [
-            'data' => $q->with(['tags:id,name,color', 'vendor:id,name,category', 'office:id,unit_no', 'building:id,name', 'documents'])
+            'data' => $q->with(['tags:id,name,color', 'vendor:id,name,category', 'office:id,unit_no', 'building:id,name', 'documents', 'bankAccount:id,name', 'partner:id,name'])
                 ->orderByDesc('expense_date')->orderByDesc('id')->limit(500)->get(),
             'totals' => ['amount' => (float) $totals->amount, 'gst' => (float) $totals->gst, 'count' => (int) $totals->n],
             'by_tag' => $byTag,
@@ -69,6 +69,7 @@ class ExpenseController extends ApiController
             ->when($request->payment_status, fn ($q, $v) => $q->where('payment_status', $v))
             ->when($request->from, fn ($q, $v) => $q->whereDate('expense_date', '>=', $v))
             ->when($request->to, fn ($q, $v) => $q->whereDate('expense_date', '<=', $v))
+            ->when($request->partner_id, fn ($q, $v) => $q->where('partner_id', $v))
             ->when($request->tag_id, fn ($q, $v) => $q->whereHas('tags', fn ($t) => $t->where('tags.id', $v)))
             ->when($request->search, fn ($q, $s) => $q->where('description', 'like', "%{$s}%"));
     }
@@ -85,10 +86,16 @@ class ExpenseController extends ApiController
             'gst_amount' => 'nullable|numeric|min:0',
             'payment_status' => 'required|in:paid,unpaid',
             'payment_mode' => 'nullable|in:cash,bank,upi,cheque',
+            'bank_account_id' => 'nullable|integer',
+            'partner_id' => 'nullable|integer',
             'tag_ids' => 'required|array|min:1',
             'tag_ids.*' => 'exists:tags,id',
         ]);
         $data['gst_amount'] = $data['gst_amount'] ?? 0;
+        // Who paid: a company bank account or a partner from their own pocket. Unpaid bills have neither yet.
+        $data = ($data['payment_status'] === 'paid'
+            ? $this->moneySource($data, (int) $data['building_id'])
+            : ['bank_account_id' => null, 'partner_id' => null]) + $data;
 
         return $data;
     }

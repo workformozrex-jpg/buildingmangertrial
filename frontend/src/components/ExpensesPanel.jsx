@@ -3,6 +3,7 @@ import api from '../api';
 import { useAuth } from '../auth';
 import DocumentsPanel from './DocumentsPanel';
 import { expenseFields } from './forms';
+import { defaultSource, splitSource, toSource, useMoneySources, viaText } from './money';
 import { Badge, Confirm, Empty, FormModal, Loading, Modal, useLoad, useToast } from './ui';
 import { fmtDate, inr, today } from '../utils';
 
@@ -20,7 +21,10 @@ export default function ExpensesPanel({ buildingId, buildings }) {
   const { data: tags } = useLoad(() => api.get('/tags').then((r) => r.data), []);
   const { data: vendors } = useLoad(() => api.get('/contacts', { params: { type: 'vendor', status: 'active' } }).then((r) => r.data), []);
   const formBuilding = editing?.building_id || buildingId;
+  const [pickedBuilding, setPickedBuilding] = useState(null);
+  const srcBuilding = pickedBuilding || formBuilding;
   const { data: offices } = useLoad(() => (formBuilding ? api.get(`/buildings/${formBuilding}/offices`).then((r) => r.data) : Promise.resolve([])), [formBuilding]);
+  const { data: sources } = useMoneySources(srcBuilding);
 
   const setF = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
   const maxTag = Math.max(1, ...(data?.by_tag || []).map((t) => Number(t.total)));
@@ -68,7 +72,7 @@ export default function ExpensesPanel({ buildingId, buildings }) {
             <div className="scroll">
               <table className="table stack">
                 <thead>
-                  <tr><th>Date</th><th>Description</th>{!buildingId && <th>Building</th>}<th>Tags</th><th>Vendor</th><th className="num">Amount</th><th>Paid</th><th /></tr>
+                  <tr><th>Date</th><th>Description</th>{!buildingId && <th>Building</th>}<th>Tags</th><th>Vendor</th><th className="num">Amount</th><th>Paid</th><th>Paid from</th><th /></tr>
                 </thead>
                 <tbody>
                   {data.data.map((e) => (
@@ -80,9 +84,10 @@ export default function ExpensesPanel({ buildingId, buildings }) {
                       <td>{e.vendor?.name || '—'}</td>
                       <td className="num">{inr(e.amount)}</td>
                       <td><Badge status={e.payment_status} /></td>
+                      <td>{e.payment_status === 'paid' ? viaText(e) : '—'}</td>
                       <td className="row-actions">
                         <button className="btn small ghost" onClick={() => setBills(e)}>Bills ({e.documents?.length || 0})</button>
-                        {can.money && <button className="btn small ghost" onClick={() => setEditing({ ...e, expense_date: e.expense_date.slice(0, 10), tag_ids: e.tags.map((t) => t.id) })}>Edit</button>}
+                        {can.money && <button className="btn small ghost" onClick={() => setEditing({ ...e, expense_date: e.expense_date.slice(0, 10), tag_ids: e.tags.map((t) => t.id), source: toSource(e) })}>Edit</button>}
                         {can.money && <button className="btn small ghost danger-text" onClick={() => setDeleting(e)}>Delete</button>}
                       </td>
                     </tr>
@@ -94,17 +99,21 @@ export default function ExpensesPanel({ buildingId, buildings }) {
         </>
       )}
 
-      {editing && tags && vendors && offices && (
+      {editing && tags && vendors && offices && sources && (
         <FormModal title={editing.id ? 'Edit expense' : 'Add maintenance expense'} wide
-          fields={expenseFields({ buildings: buildingId ? [{ id: buildingId, name: '' }] : (buildings || []), tags, vendors, offices })}
-          initial={editing}
+          fields={(v) => {
+            const b = v.building_id || buildingId;
+            if (String(b || '') !== String(srcBuilding || '')) setTimeout(() => setPickedBuilding(b), 0);
+            return expenseFields({ buildings: buildingId ? [{ id: buildingId, name: '' }] : (buildings || []), tags, vendors, offices, sources, paid: v.payment_status === 'paid' });
+          }}
+          initial={editing.id || !formBuilding ? editing : { ...editing, source: defaultSource(sources) }}
           onSubmit={async (v) => {
-            const payload = { ...v, building_id: v.building_id || buildingId };
+            const payload = { ...splitSource(v), building_id: v.building_id || buildingId };
             if (editing.id) await api.put(`/expenses/${editing.id}`, payload); else await api.post('/expenses', payload);
             toast('Expense saved.');
             reload();
           }}
-          onClose={() => setEditing(null)} />
+          onClose={() => { setEditing(null); setPickedBuilding(null); }} />
       )}
       {deleting && <Confirm text={`Delete "${deleting.description}"?`} onClose={() => setDeleting(null)} onYes={async () => { await api.delete(`/expenses/${deleting.id}`); toast('Expense deleted.'); reload(); }} />}
       {bills && (
