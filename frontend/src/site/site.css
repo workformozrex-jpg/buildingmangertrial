@@ -198,6 +198,8 @@
 .s-foot a:hover { color: #fff; }
 .s-foot p { font-size: 15px; max-width: 42ch; }
 .s-brand-foot { margin-bottom: 10px; }
-.s-copy { border-top: 1px solid rgba(255,255,255,.1); margin-top: 30px; padding-top: 18px; font-size: 13.5px; color: #8d94a3; }
+.s-copy { border-top: 1px solid rgba(255,255,255,.1); margin-top: 30px; padding-top: 18px; font-size: 13.5px; color: #8d94a3; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.s-copy .powered-by { font-size: 13.5px; color: #8d94a3; }
+.s-copy .powered-by a { color: var(--gold); display: inline; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) { .site * { transition: none !important; } }

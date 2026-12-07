@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { SITE } from './siteConfig';
+import PoweredBy from '../components/PoweredBy';
 import './site.css';
 
 /** Header, footer and page frame for the public website. */
@@ -65,7 +66,10 @@ export default function SiteLayout() {
             <span className="s-muted">Available 24×7</span>
           </div>
         </div>
-        <div className="s-wrap s-copy">© {new Date().getFullYear()} {SITE.name}. All rights reserved.</div>
+        <div className="s-wrap s-copy">
+          <span>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</span>
+          <PoweredBy className="on-dark" />
+        </div>
       </footer>
     </div>
   );

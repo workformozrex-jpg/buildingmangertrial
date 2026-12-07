@@ -14,6 +14,7 @@ import Contacts from './pages/Contacts';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Portal from './pages/Portal';
+import PoweredBy from './components/PoweredBy';
 import SiteLayout from './site/SiteLayout';
 import Home from './site/Home';
 import Offices from './site/Offices';
@@ -122,6 +123,7 @@ function AppArea() {
           <Route path="/portal" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<div className="empty">Page not found. <NavLink to="/dashboard">Go to the dashboard</NavLink></div>} />
         </Routes>
+        <PoweredBy />
       </main>
     </div>
   );

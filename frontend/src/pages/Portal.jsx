@@ -4,6 +4,7 @@ import { useAuth } from '../auth';
 import { Badge, Card, Empty, Loading, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label } from '../utils';
 import ChangePassword from './ChangePassword';
+import PoweredBy from '../components/PoweredBy';
 
 /** Tenant portal: the tenant's own invoices, payments, electricity, deposit, documents and lease. Read-only. */
 export default function Portal({ tab: startTab }) {
@@ -32,6 +33,7 @@ export default function Portal({ tab: startTab }) {
       </header>
       <main className="main portal-main">
         {loading && !t ? <Loading /> : error ? <div className="form-error">{error}</div> : <PortalBody t={t} tab={tab} setTab={setTab} pdf={pdf} doc={doc} />}
+        <PoweredBy />
       </main>
     </div>
   );

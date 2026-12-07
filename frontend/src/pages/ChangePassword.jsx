@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
+import PoweredBy from '../components/PoweredBy';
 
 /** Password change. `forced` = first sign-in with a temporary password (full-screen, no way around it). */
 export default function ChangePassword({ forced, onDone }) {
@@ -56,5 +57,5 @@ export default function ChangePassword({ forced, onDone }) {
     </form>
   );
 
-  return forced ? <div className="login-wrap">{form}</div> : form;
+  return forced ? <div className="login-wrap">{form}<PoweredBy className="on-dark" /></div> : form;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
+import PoweredBy from '../components/PoweredBy';
 
 export default function Login() {
   const { login } = useAuth();
@@ -43,6 +44,7 @@ export default function Login() {
         <button className="btn primary block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <a href="/" className="back-site">← Back to the website</a>
       </form>
+      <PoweredBy className="on-dark" />
     </div>
   );
 }
