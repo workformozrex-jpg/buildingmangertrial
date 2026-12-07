@@ -140,15 +140,48 @@ cp .env.example .env             # set VITE_API_URL=https://api.yourdomain.com/a
 npm run build                    # static files in dist/ — serve with nginx / Apache
 ```
 
-### Deploying the website on Vercel (replacing corparatecanvas.vercel.app)
+### Putting the website and app online on your own server
 
-1. Host the Laravel API on a server with PHP and MySQL (e.g. a VPS at `api.thecorporatecanvas.com`) and run the cron line above.
-2. In Vercel, import the GitHub repository, set **Root Directory** to `frontend`, framework **Vite**.
-3. Add the environment variable `VITE_API_URL=https://api.thecorporatecanvas.com/api` and deploy.
-   `frontend/vercel.json` already sends every page address to the app, so `/offices` and `/login` load correctly.
-4. In the API's `config/cors.php`, add your website address (e.g. `https://thecorporatecanvas.com`, `https://corparatecanvas.vercel.app`) to `allowed_origins`.
+The website, the app and the API all run on **one server under one domain** (no Vercel or other host needed):
 
-If the frontend and API are on different domains, step 4 is required. Serve `dist/` with a fallback to `index.html`
+- `https://thecorporatecanvas.com/` → the website and app (the built React files)
+- `https://thecorporatecanvas.com/api/...` → the Laravel API
+- `https://thecorporatecanvas.com/storage/...` → uploaded office photos
+
+1. On the server (Ubuntu with PHP 8.2, MySQL 8, Nginx, Node 18), set up the API as in step 2 above, in `/var/www/bm-api`.
+   In its `.env` set `APP_URL=https://thecorporatecanvas.com` and `FRONTEND_URL=https://thecorporatecanvas.com`.
+2. Build the website and app: `cd frontend && npm install && npm run build` (leave `VITE_API_URL` empty), then copy `frontend/dist` to `/var/www/bm-site`.
+3. Use this Nginx site config (then add HTTPS with `sudo certbot --nginx`):
+
+```nginx
+server {
+    listen 80;
+    server_name thecorporatecanvas.com www.thecorporatecanvas.com;
+    client_max_body_size 25M;            # photo and document uploads
+
+    # Laravel API and uploaded files
+    location ~ ^/(api|storage|up)(/|$) {
+        root /var/www/bm-api/public;
+        try_files $uri /index.php?$query_string;
+    }
+    location ~ \.php$ {
+        root /var/www/bm-api/public;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    # Website + app (every other address loads the React page)
+    location / {
+        root /var/www/bm-site;
+        try_files $uri /index.html;
+    }
+}
+```
+
+4. Point your domain's DNS to the server. Because everything is on one domain, no CORS setup is needed.
+
+To update later: `git pull`, `php artisan migrate`, then rebuild the frontend (step 2). Serve `dist/` with a fallback to `index.html`
 so page refreshes work (nginx: `try_files $uri /index.html;`).
 
 ---
