@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Tenant portal. A tenant login only ever reaches the tenant record it is linked to.
- * Draft invoices (not yet issued by the office) are hidden.
+ * Tenant portal. A tenant login only ever reaches its own tenant record, or — for a company login —
+ * every premises of its company. Draft invoices (not yet issued by the office) are hidden.
  */
 class PortalController extends ApiController
 {
@@ -22,19 +22,29 @@ class PortalController extends ApiController
 
     public function index(Request $request)
     {
-        $tenant = $this->tenant($request);
-        $row = $tenant->detail();
+        $user = $request->user();
+        $tenants = Tenant::whereIn('id', $this->allowed($request))
+            ->orderByRaw("FIELD(status,'active','notice','vacated')")->orderBy('id')->get();
 
-        $row['invoices'] = collect($row['invoices'])->reject(fn ($i) => $i['status'] === 'draft')->values();
-        unset($row['building']['electricity_rate']);
+        $premises = $tenants->map(function (Tenant $t) {
+            $row = $t->detail();
+            $row['invoices'] = collect($row['invoices'])->reject(fn ($i) => $i['status'] === 'draft')->values();
+            unset($row['building']['electricity_rate'], $row['moved_to']);
 
-        return $row;
+            return $row;
+        })->values();
+
+        return [
+            'name' => $user->company?->name ?? $premises->first()['name'] ?? '',
+            'company' => $user->company ? ['id' => $user->company->id, 'name' => $user->company->name] : null,
+            'outstanding' => (float) $premises->sum('outstanding'),
+            'tenants' => $premises,
+        ];
     }
 
     public function invoicePdf(Request $request, Invoice $invoice)
     {
-        $tenant = $this->tenant($request);
-        abort_unless((int) $invoice->tenant_id === (int) $tenant->id && $invoice->status !== 'draft', 404);
+        abort_unless(in_array((int) $invoice->tenant_id, $this->allowed($request), true) && $invoice->status !== 'draft', 404);
 
         return response($this->service->pdf($invoice), 200, [
             'Content-Type' => 'application/pdf',
@@ -44,21 +54,23 @@ class PortalController extends ApiController
 
     public function document(Request $request, Document $document)
     {
-        $tenant = $this->tenant($request);
-        $mine = ($document->documentable_type === 'tenant' && (int) $document->documentable_id === (int) $tenant->id)
+        $ids = $this->allowed($request);
+        $mine = ($document->documentable_type === 'tenant' && in_array((int) $document->documentable_id, $ids, true))
             || ($document->documentable_type === 'electricity_bill'
-                && ElectricityBill::whereKey($document->documentable_id)->where('tenant_id', $tenant->id)->exists());
+                && ElectricityBill::whereKey($document->documentable_id)->whereIn('tenant_id', $ids)->exists());
         abort_unless($mine, 404);
         abort_unless(Storage::disk('local')->exists($document->path), 404, 'File missing on server.');
 
         return Storage::disk('local')->download($document->path, $document->original_name);
     }
 
-    private function tenant(Request $request): Tenant
+    private function allowed(Request $request): array
     {
         $user = $request->user();
-        abort_unless($user->isTenant() && $user->tenant_id, 403, 'This area is for tenant logins.');
+        abort_unless($user->isTenant(), 403, 'This area is for tenant logins.');
+        $ids = $user->portalTenantIds();
+        abort_if(! $ids, 403, 'This login is not linked to a tenant yet. Please contact the building office.');
 
-        return Tenant::findOrFail($user->tenant_id);
+        return $ids;
     }
 }

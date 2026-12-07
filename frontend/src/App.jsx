@@ -14,6 +14,8 @@ import Contacts from './pages/Contacts';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Portal from './pages/Portal';
+import Companies from './pages/Companies';
+import CompanyDetail from './pages/CompanyDetail';
 import PoweredBy from './components/PoweredBy';
 import SiteLayout from './site/SiteLayout';
 import Home from './site/Home';
@@ -27,6 +29,7 @@ const NAV = [
   ['/dashboard', 'Dashboard', ['admin', 'manager', 'accountant', 'ca']],
   ['/buildings', 'Buildings', ['admin', 'manager', 'accountant', 'ca']],
   ['/tenants', 'Tenants', ['admin', 'manager', 'accountant', 'ca']],
+  ['/companies', 'Companies', ['admin', 'manager', 'accountant', 'ca']],
   ['/invoices', 'Invoices', ['admin', 'manager', 'accountant', 'ca']],
   ['/expenses', 'Maintenance', ['admin', 'manager', 'accountant', 'ca']],
   ['/reports', 'Reports', ['admin', 'manager', 'accountant', 'ca']],
@@ -114,6 +117,8 @@ function AppArea() {
           <Route path="/buildings/:id" element={<BuildingDetail />} />
           <Route path="/tenants" element={<Tenants />} />
           <Route path="/tenants/:id" element={<TenantDetail />} />
+          <Route path="/companies" element={<Companies />} />
+          <Route path="/companies/:id" element={<CompanyDetail />} />
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />

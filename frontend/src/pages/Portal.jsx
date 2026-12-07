@@ -11,7 +11,11 @@ export default function Portal({ tab: startTab }) {
   const { user, logout } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState(startTab || 'invoices');
-  const { data: t, loading, error } = useLoad(() => api.get('/portal').then((r) => r.data), []);
+  const [idx, setIdx] = useState(0);
+  const { data, loading, error } = useLoad(() => api.get('/portal').then((r) => r.data), []);
+  // A company login sees every premises; a premises login sees one. Show one premises at a time.
+  const premises = data?.tenants || [];
+  const t = premises[Math.min(idx, Math.max(premises.length - 1, 0))];
 
   const pdf = (inv, open) => downloadFile(`/portal/invoices/${inv.id}/pdf`, `Invoice-${inv.invoice_no.replace(/\//g, '-')}.pdf`, open).catch((e) => toast(errorMessage(e), 'bad'));
   const doc = (d, open) => downloadFile(`/portal/documents/${d.id}/download`, d.original_name, open).catch((e) => toast(errorMessage(e), 'bad'));
@@ -23,7 +27,7 @@ export default function Portal({ tab: startTab }) {
           <img src="/logo.jpg" alt="" width="40" height="40" />
           <div>
             <div className="brand-dark">The Corporate Canvas</div>
-            <div className="muted small">{t?.building?.name ? `${t.building.name} · ` : ''}Tenant portal</div>
+            <div className="muted small">{data?.company ? `${data.company.name} · ` : t?.building?.name ? `${t.building.name} · ` : ''}Tenant portal</div>
           </div>
         </div>
         <div className="portal-me">
@@ -32,7 +36,26 @@ export default function Portal({ tab: startTab }) {
         </div>
       </header>
       <main className="main portal-main">
-        {loading && !t ? <Loading /> : error ? <div className="form-error">{error}</div> : <PortalBody t={t} tab={tab} setTab={setTab} pdf={pdf} doc={doc} />}
+        {loading && !data ? <Loading /> : error ? <div className="form-error">{error}</div> : !t ? <div className="empty">No premises linked to this login yet. Please contact the building office.</div> : (
+          <>
+            {premises.length > 1 && (
+              <div className="premises-bar">
+                <div>
+                  <strong>{data.name}</strong>
+                  <span className="muted small"> · {premises.length} premises · total balance to pay <b className={data.outstanding > 0 ? 'bad' : ''}>{inr(data.outstanding)}</b></span>
+                </div>
+                <div className="seg" role="tablist" aria-label="Premises">
+                  {premises.map((p, i) => (
+                    <button key={p.id} className={i === idx ? 'on' : ''} onClick={() => setIdx(i)}>
+                      {p.building?.name}{p.status === 'vacated' ? ' (past)' : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <PortalBody t={t} tab={tab} setTab={setTab} pdf={pdf} doc={doc} />
+          </>
+        )}
         <PoweredBy />
       </main>
     </div>

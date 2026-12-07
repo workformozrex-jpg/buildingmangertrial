@@ -6,6 +6,7 @@ import DocumentsPanel, { LEASE_DOC_TYPES } from '../components/DocumentsPanel';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
 import LoginForm from '../components/LoginForm';
+import MoveTenant from '../components/MoveTenant';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label, opts, PAYMENT_MODES } from '../utils';
 
@@ -16,6 +17,7 @@ export default function TenantDetail() {
   const [tab, setTab] = useState('rent');
   const [editing, setEditing] = useState(false);
   const [invoicing, setInvoicing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const { data: t, loading, error, reload } = useLoad(() => api.get(`/tenants/${id}`).then((r) => r.data), [id]);
 
   if (loading && !t) return <Loading />;
@@ -41,7 +43,15 @@ export default function TenantDetail() {
         <Badge status={t.status} />
         {can.money && <button className="btn" onClick={() => setInvoicing(true)}>+ One-off invoice</button>}
         {can.property && <button className="btn" onClick={() => setEditing(true)}>Edit tenant & lease</button>}
+        {can.property && t.status !== 'vacated' && <button className="btn" onClick={() => setMoving(true)}>Move to another building</button>}
       </PageHead>
+      {(t.company || t.moved_from || t.moved_to) && (
+        <div className="link-strip">
+          {t.company && <span>Company: <Link to={`/companies/${t.company.id}`}>{t.company.name}</Link></span>}
+          {t.moved_from && <span>Moved here from <Link to={`/tenants/${t.moved_from.id}`}>{t.moved_from.building?.name}</Link></span>}
+          {t.moved_to && <span>Moved to <Link to={`/tenants/${t.moved_to.id}`}>{t.moved_to.building?.name}</Link></span>}
+        </div>
+      )}
 
       <div className="cards">
         <Card title="Next rent due" value={due ? fmtDate(due.date) : '—'}
@@ -78,6 +88,7 @@ export default function TenantDetail() {
       </div>
 
       {editing && <TenantForm buildingId={t.building_id} tenant={t} onClose={() => setEditing(false)} onSaved={reload} />}
+      {moving && <MoveTenant tenant={t} onClose={() => setMoving(false)} />}
       {invoicing && <NewInvoiceModal tenants={[t]} tenantId={t.id} onClose={() => setInvoicing(false)} onSaved={reload} />}
     </>
   );

@@ -19,10 +19,11 @@ class InvoiceController extends ApiController
 
     public function index(Request $request)
     {
-        $q = Invoice::with(['tenant:id,name', 'building:id,name,code', 'lease.offices:id,unit_no'])
+        $q = Invoice::with(['tenant:id,name,company_id', 'building:id,name,code', 'lease.offices:id,unit_no'])
             ->whereIn('building_id', $this->buildingIds($request))
             ->when($request->building_id, fn ($q, $v) => $q->where('building_id', $v))
             ->when($request->tenant_id, fn ($q, $v) => $q->where('tenant_id', $v))
+            ->when($request->company_id, fn ($q, $v) => $q->whereHas('tenant', fn ($t) => $t->where('company_id', $v)))
             ->when($request->from, fn ($q, $v) => $q->whereDate('issue_date', '>=', $v))
             ->when($request->to, fn ($q, $v) => $q->whereDate('issue_date', '<=', $v))
             ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('invoice_no', 'like', "%{$s}%")->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', "%{$s}%"))));

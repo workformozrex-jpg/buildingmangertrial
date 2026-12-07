@@ -30,11 +30,15 @@ class InvoiceService
         $monthEnd = $today->copy()->endOfMonth();
         $result = ['created' => [], 'skipped' => 0, 'failed' => []];
 
-        $leases = Lease::with(['tenant.building', 'offices'])->where('status', 'active')->get();
+        // Ended leases are included so a tenant who leaves (or moves) mid-month still gets the pro-rata invoice
+        // for their last days; leases that ended before this month are skipped below.
+        $leases = Lease::with(['tenant.building', 'offices'])->whereIn('status', ['active', 'ended'])
+            ->where(fn ($q) => $q->where('status', 'active')->orWhereDate('end_date', '>=', $monthStart->toDateString())->orWhereDate('move_out_date', '>=', $monthStart->toDateString()))
+            ->get();
 
         foreach ($leases as $lease) {
             $tenant = $lease->tenant;
-            if (! $tenant || $tenant->status === 'vacated' || $tenant->building->status !== 'active') {
+            if (! $tenant || $tenant->building->status !== 'active') {
                 continue;
             }
             if ($today->day < $lease->invoiceDay()) {

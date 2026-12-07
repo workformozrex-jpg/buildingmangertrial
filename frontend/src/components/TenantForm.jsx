@@ -6,6 +6,7 @@ import { FormModal, Loading, Modal, useLoad, useToast } from './ui';
 export default function TenantForm({ buildingId, tenant, onClose, onSaved }) {
   const toast = useToast();
   const { data: offices } = useLoad(() => api.get(`/buildings/${buildingId}/offices`).then((r) => r.data), [buildingId]);
+  const { data: companies } = useLoad(() => api.get('/companies').then((r) => r.data), []);
 
   if (!offices) return <Modal title="Tenant" onClose={onClose}><Loading /></Modal>;
 
@@ -28,7 +29,7 @@ export default function TenantForm({ buildingId, tenant, onClose, onSaved }) {
       cam: picked.reduce((s, o) => s + Number(o.cam_charge || 0), 0),
     };
   };
-  const fields = (v) => tenantFields(choices, !!tenant).map((f) => {
+  const fields = (v) => tenantFields(choices, !!tenant, companies || []).map((f) => {
     const a = asking(v.office_ids);
     if (f.name === 'lease.monthly_rent' && a.rent) return { ...f, required: false, help: `Asking rent of chosen offices: ₹${a.rent.toLocaleString('en-IN')} (used if left blank)` };
     if (f.name === 'lease.cam_charge' && a.cam) return { ...f, help: `Offices' CAM: ₹${a.cam.toLocaleString('en-IN')} (used if left blank)` };

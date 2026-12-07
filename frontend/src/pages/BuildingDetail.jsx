@@ -230,7 +230,7 @@ export function TenantList({ rows, showBuilding }) {
         <tbody>
           {rows.map((t) => (
             <tr key={t.id}>
-              <td><Link to={`/tenants/${t.id}`}><strong>{t.name}</strong></Link><div className="muted small">{t.contact_person} · {t.phone}</div></td>
+              <td><Link to={`/tenants/${t.id}`}><strong>{t.name}</strong></Link><div className="muted small">{t.contact_person} · {t.phone}</div>{t.company && <div className="small"><Link to={`/companies/${t.company.id}`}>{t.company.name}</Link></div>}</td>
               {showBuilding && <td>{t.building?.name}</td>}
               <td>{t.lease?.offices?.map((o) => o.unit_no).join(', ') || '—'}</td>
               <td className="num">{t.lease ? inr(t.lease.monthly_rent) : '—'}</td>

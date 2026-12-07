@@ -16,7 +16,8 @@ CREATE TABLE users (
   email            VARCHAR(255) NOT NULL UNIQUE,
   password         VARCHAR(255) NOT NULL,
   role             ENUM('admin','manager','accountant','ca','tenant') NOT NULL DEFAULT 'manager',
-  tenant_id        BIGINT UNSIGNED NULL,           -- tenant logins: the tenant they belong to
+  tenant_id        BIGINT UNSIGNED NULL,           -- tenant logins: the tenant record they belong to
+  company_id       BIGINT UNSIGNED NULL,           -- or: every premises of this company
   is_active        TINYINT(1) NOT NULL DEFAULT 1,
   must_change_password TINYINT(1) NOT NULL DEFAULT 0,
   last_login_at    TIMESTAMP NULL,
@@ -124,10 +125,27 @@ CREATE TABLE office_status_history (
   FOREIGN KEY (changed_by) REFERENCES users(id)   ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- ---------- Tenants & leases ----------
+-- ---------- Companies (group a client's premises across buildings) ----------
+CREATE TABLE companies (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name           VARCHAR(255) NOT NULL,
+  contact_person VARCHAR(255) NULL,
+  email          VARCHAR(255) NULL,
+  phone          VARCHAR(20)  NULL,
+  gstin          VARCHAR(20)  NULL,
+  pan            VARCHAR(10)  NULL,
+  notes          TEXT NULL,
+  created_at     TIMESTAMP NULL,
+  updated_at     TIMESTAMP NULL,
+  INDEX (name)
+) ENGINE=InnoDB;
+
+-- ---------- Tenants & leases (one tenant record per building / premises) ----------
 CREATE TABLE tenants (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   building_id     BIGINT UNSIGNED NOT NULL,
+  company_id      BIGINT UNSIGNED NULL,
+  moved_from_tenant_id BIGINT UNSIGNED NULL,       -- set when created by "Move to another building"
   name            VARCHAR(255) NOT NULL,
   contact_person  VARCHAR(255) NOT NULL,
   email           VARCHAR(255) NOT NULL,
@@ -139,7 +157,9 @@ CREATE TABLE tenants (
   status          ENUM('active','notice','vacated') NOT NULL DEFAULT 'active',
   created_at      TIMESTAMP NULL,
   updated_at      TIMESTAMP NULL,
-  FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE
+  FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE,
+  FOREIGN KEY (company_id)  REFERENCES companies(id) ON DELETE SET NULL,
+  FOREIGN KEY (moved_from_tenant_id) REFERENCES tenants(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE leases (
@@ -389,6 +409,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- Tenant logins point at their tenant record
 ALTER TABLE users ADD CONSTRAINT fk_users_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE SET NULL;
+ALTER TABLE users ADD CONSTRAINT fk_users_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;
 
 -- ---------- Starter data ----------
 -- Admin login: admin@example.com / password   (change it after first login)

@@ -17,7 +17,7 @@ class UserController extends ApiController
 {
     public function index(Request $request)
     {
-        return User::with(['buildings:id,name', 'tenant:id,name,building_id', 'tenant.building:id,name'])
+        return User::with(['buildings:id,name', 'tenant:id,name,building_id', 'tenant.building:id,name', 'company:id,name'])
             ->when($request->role, fn ($q, $r) => $q->where('role', $r))
             ->when($request->tenant_id, fn ($q, $t) => $q->where('tenant_id', $t))
             ->orderByRaw("FIELD(role,'admin','manager','accountant','ca','tenant')")
@@ -35,7 +35,7 @@ class UserController extends ApiController
         $emailed = $request->boolean('send_email') ? $this->sendDetails($user, $plain) : null;
 
         return response()->json([
-            'user' => $user->load('buildings:id,name', 'tenant:id,name'),
+            'user' => $user->load('buildings:id,name', 'tenant:id,name', 'company:id,name'),
             'password' => $plain,           // shown once to the admin so it can be shared
             'emailed' => $emailed,
         ], 201);
@@ -58,7 +58,7 @@ class UserController extends ApiController
 
         $emailed = $plain && $request->boolean('send_email') ? $this->sendDetails($user, $plain) : null;
 
-        return ['user' => $user->load('buildings:id,name', 'tenant:id,name'), 'password' => $plain, 'emailed' => $emailed];
+        return ['user' => $user->load('buildings:id,name', 'tenant:id,name', 'company:id,name'), 'password' => $plain, 'emailed' => $emailed];
     }
 
     /** Reset to a new random password, shown once to the admin. */
@@ -101,7 +101,8 @@ class UserController extends ApiController
             'email' => ['required', 'email', Rule::unique('users')->ignore($user?->id)],
             'password' => ['nullable', 'min:8'],
             'role' => ['required', Rule::in(User::ROLES)],
-            'tenant_id' => ['nullable', 'required_if:role,tenant', 'exists:tenants,id'],
+            'tenant_id' => ['nullable', 'exists:tenants,id'],
+            'company_id' => ['nullable', 'exists:companies,id'],
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'building_ids' => 'array',
@@ -110,6 +111,13 @@ class UserController extends ApiController
 
         if ($data['role'] !== 'tenant') {
             $data['tenant_id'] = null;
+            $data['company_id'] = null;
+        } else {
+            // A tenant login sees one tenant record, or every premises of a company.
+            abort_if(empty($data['tenant_id']) && empty($data['company_id']), 422, 'Choose the tenant or the company this login belongs to.');
+            if (! empty($data['company_id'])) {
+                $data['tenant_id'] = null;
+            }
         }
         $data['must_change_password'] = $data['must_change_password'] ?? ! $user; // new logins change their password first
 

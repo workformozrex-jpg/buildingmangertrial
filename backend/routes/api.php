@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BuildingController;
+use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DocumentController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TenantController;
+use App\Http\Controllers\Api\TenantMoveController;
 use App\Http\Controllers\Api\TenantRecordsController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +61,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/offices/{office}/history', [OfficeController::class, 'history']);
         Route::get('/tenants', [TenantController::class, 'index']);
         Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
+        Route::get('/companies', [CompanyController::class, 'index']);
+        Route::get('/companies/{company}', [CompanyController::class, 'show']);
         Route::get('/invoices', [InvoiceController::class, 'index']);
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
         Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
@@ -89,6 +93,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/tenants', [TenantController::class, 'store']);
         Route::put('/tenants/{tenant}', [TenantController::class, 'update']);
         Route::delete('/tenants/{tenant}', [TenantController::class, 'destroy']);
+        Route::post('/tenants/{tenant}/move', [TenantMoveController::class, 'move']);
+
+        Route::post('/companies', [CompanyController::class, 'store']);
+        Route::put('/companies/{company}', [CompanyController::class, 'update']);
+        Route::post('/companies/{company}/tenants', [CompanyController::class, 'attach']);
+        Route::delete('/companies/{company}/tenants/{tenant}', [CompanyController::class, 'detach']);
+        Route::delete('/companies/{company}', [CompanyController::class, 'destroy']);
 
         Route::post('/tenants/{tenant}/electricity-bills', [TenantRecordsController::class, 'storeElectricity']);
         Route::put('/electricity-bills/{bill}', [TenantRecordsController::class, 'updateElectricity']);

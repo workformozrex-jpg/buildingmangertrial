@@ -79,7 +79,7 @@ function Logins() {
                   <td>{roleLabel(u.role)}</td>
                   <td>
                     {u.role === 'manager' ? (u.buildings.map((b) => b.name).join(', ') || 'No buildings yet')
-                      : u.role === 'tenant' ? (u.tenant ? <Link to={`/tenants/${u.tenant.id}`}>{u.tenant.name}</Link> : 'Not linked')
+                      : u.role === 'tenant' ? (u.company ? <>All premises of <Link to={`/companies/${u.company.id}`}>{u.company.name}</Link></> : u.tenant ? <Link to={`/tenants/${u.tenant.id}`}>{u.tenant.name}</Link> : 'Not linked')
                         : 'All buildings'}
                   </td>
                   <td className="nowrap">{u.last_login_at ? fmtDate(u.last_login_at) : 'Never'}{u.must_change_password && <div className="small muted">Must set password</div>}</td>

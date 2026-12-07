@@ -58,10 +58,11 @@ export const officeFields = [
 export const SPACE_TYPE_LABEL = { private_office: 'Private office', cabin: 'Private cabin', coworking: 'Coworking seats', meeting_room: 'Meeting room', floor: 'Full floor' };
 
 /** offices: offices the tenant may take (free ones + their current ones). */
-export function tenantFields(offices, isEdit) {
+export function tenantFields(offices, isEdit, companies = []) {
   return [
     { section: 'Tenant' },
     { name: 'name', label: 'Company / tenant name', required: true },
+    { name: 'company_id', label: 'Part of company (for clients with offices in several buildings)', type: 'select', options: companies.map((c) => ({ value: c.id, label: c.name })), help: 'Optional. Groups this tenant record with the same client in other buildings.' },
     { name: 'contact_person', label: 'Contact person', required: true, half: true },
     { name: 'phone', label: 'Phone', required: true, half: true },
     { name: 'email', label: 'Email (invoices and reminders go here)', type: 'email', required: true, half: true },

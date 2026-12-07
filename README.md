@@ -200,6 +200,8 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Logins & roles** | See the table below. Admin creates logins under Settings → Logins & access, or from a tenant's **Portal login** tab. Passwords can be generated automatically, shown once, and emailed; new logins must choose their own password at first sign-in. Logins can be switched off or reset (signs the person out everywhere). |
 | **Reports** | GST summary by month (taxable, CGST, SGST, IGST), collections and TDS, expenses; CSV downloads of the sales register, receipts & TDS and expenses for the CA (open in Excel, import into Tally). Defaults to the current financial year. |
 | **Website & office photos** | Each office has **Photos** in the app (Buildings → building → Offices): upload up to 20 photos, set the cover, add captions. Offices marked **Available** with "Show on website" ticked appear on the website's Available offices page with their photos, type, area, seats, floor, furnishing, parking, amenities and description. When an office is let, it disappears from the website automatically. Enquiry buttons open WhatsApp, phone or email with the office details filled in. |
+| **Companies** | A client with offices in several buildings is one **company** with one tenant record per building (each building keeps issuing its own GST invoices). The company page shows every premises, combined rent, outstanding and deposits, one statement of all invoices and payments, and its portal logins. Tenants list and Invoices can be filtered by company. A **company portal login** sees all premises, with a switcher. |
+| **Move to another building** | On a tenant's page: pick the new building, offices and move date. The old lease ends the day before (last invoice pro-rata, offices back to Available), a new tenant record starts in the new building, the deposit is transferred (less any deductions), refunded or left, and the portal login moves across. Both records are grouped under the same company, so the full history stays together. If the old office's full-month invoice was already raised, you're told which one to cancel or adjust. |
 | **Tenant portal** | A tenant signs in and sees only their own invoices (view / download PDF), payments, electricity bills, deposit, lease documents and lease terms, plus how to pay. Draft invoices stay hidden until issued. |
 
 ### Who can do what
@@ -246,6 +248,8 @@ GET    /contacts?type=vendor|employee&category=&building_id=   POST /contacts   
 POST   /documents (multipart: documentable_type, documentable_id, doc_type, file, id_number?, expiry_date?)
 GET    /documents/{id}/download       DELETE /documents/{id}
 GET|POST /users   PUT|DELETE /users/{id}   POST /users/{id}/reset-password   (admin)
+GET|POST /companies   GET|PUT|DELETE /companies/{id}   POST /companies/{id}/tenants   DELETE /companies/{id}/tenants/{tenant}
+POST   /tenants/{id}/move   (building_id, office_ids, move_date, monthly_rent, cam_charge, end_date, deposit_action, deductions, move_logins)
 ```
 
 ## 6. Not included yet (planned next phase)

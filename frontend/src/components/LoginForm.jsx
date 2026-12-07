@@ -21,6 +21,7 @@ export default function LoginForm({ initial, onClose, onSaved }) {
   const editing = !!initial?.id;
   const { data: buildings } = useLoad(() => api.get('/buildings').then((r) => r.data), []);
   const { data: tenants } = useLoad(() => api.get('/tenants').then((r) => r.data), []);
+  const { data: companies } = useLoad(() => api.get('/companies').then((r) => r.data), []);
 
   if (shown) return <PasswordShown {...shown} onClose={() => { setShown(null); onClose(); }} />;
 
@@ -29,8 +30,16 @@ export default function LoginForm({ initial, onClose, onSaved }) {
     { name: 'email', label: 'Email (used to sign in)', type: 'email', required: true, half: true },
     { name: 'role', label: 'Access', type: 'select', required: true, half: true, options: ROLE_INFO.map(([value, label]) => ({ value, label })), help: ROLE_INFO.find((r) => r[0] === v.role)?.[2] },
     {
-      name: 'tenant_id', label: 'Tenant', type: 'select', required: true, half: true, hidden: v.role !== 'tenant',
+      name: 'portal_scope', label: 'Portal shows', type: 'select', required: true, half: true, hidden: v.role !== 'tenant',
+      options: [{ value: 'tenant', label: 'One premises (tenant record)' }, { value: 'company', label: 'Every premises of a company' }],
+    },
+    {
+      name: 'tenant_id', label: 'Tenant record', type: 'select', required: true, half: true, hidden: v.role !== 'tenant' || v.portal_scope === 'company',
       options: (tenants || []).map((t) => ({ value: t.id, label: `${t.name} — ${t.building?.name || ''}` })),
+    },
+    {
+      name: 'company_id', label: 'Company', type: 'select', required: true, half: true, hidden: v.role !== 'tenant' || v.portal_scope !== 'company',
+      options: (companies || []).map((c) => ({ value: c.id, label: c.name })),
     },
     {
       name: 'building_ids', label: 'Buildings this manager runs', type: 'multiselect', hidden: v.role !== 'manager',
@@ -44,10 +53,11 @@ export default function LoginForm({ initial, onClose, onSaved }) {
 
   return (
     <FormModal title={editing ? `Edit login — ${initial.name}` : 'New login'} fields={fields} wide
-      initial={{ is_active: true, must_change_password: !editing, send_email: !editing, building_ids: [], ...initial, password: '' }}
+      initial={{ is_active: true, must_change_password: !editing, send_email: !editing, building_ids: [], ...initial, portal_scope: initial?.company_id ? 'company' : 'tenant', password: '' }}
       submitText={editing ? 'Save' : 'Create login'}
       onSubmit={async (v) => {
         const payload = { ...v, password: v.password || null };
+        if (v.role === 'tenant') { if (v.portal_scope === 'company') payload.tenant_id = null; else payload.company_id = null; }
         const { data } = editing ? await api.put(`/users/${initial.id}`, payload) : await api.post('/users', payload);
         onSaved?.();
         if (data.password) {

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Tenant extends BaseModel
 {
     protected $fillable = [
-        'building_id', 'name', 'contact_person', 'email', 'phone', 'billing_address',
+        'building_id', 'company_id', 'moved_from_tenant_id', 'name', 'contact_person', 'email', 'phone', 'billing_address',
         'gstin', 'pan', 'is_interstate', 'status',
     ];
 
@@ -18,6 +18,16 @@ class Tenant extends BaseModel
     public function building(): BelongsTo
     {
         return $this->belongsTo(Building::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function movedFrom(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class, 'moved_from_tenant_id');
     }
 
     public function leases(): HasMany
@@ -78,6 +88,8 @@ class Tenant extends BaseModel
     {
         $this->load([
             'building:id,name,code,address,city,owner_name,bank_details,electricity_rate',
+            'company:id,name',
+            'movedFrom:id,name,building_id', 'movedFrom.building:id,name',
             'lease.offices:id,unit_no,floor,carpet_area,meter_no',
             'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments'),
             'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no'),
@@ -90,6 +102,7 @@ class Tenant extends BaseModel
         $row['current_rent'] = $this->lease ? $this->lease->currentRent() : null;
         $row['outstanding'] = (float) $this->invoices->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');
         $row['total_paid'] = (float) $this->invoices->sum('amount_paid');
+        $row['moved_to'] = Tenant::where('moved_from_tenant_id', $this->id)->with('building:id,name')->first(['id', 'name', 'building_id']);
 
         return $row;
     }

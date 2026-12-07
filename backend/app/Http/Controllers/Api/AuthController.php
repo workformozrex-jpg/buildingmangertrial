@@ -20,7 +20,7 @@ class AuthController extends ApiController
         if (! $user->is_active) {
             throw ValidationException::withMessages(['email' => 'This login has been switched off. Please contact the building office.']);
         }
-        if ($user->isTenant() && ! $user->tenant) {
+        if ($user->isTenant() && ! $user->portalTenantIds()) {
             throw ValidationException::withMessages(['email' => 'This tenant login is not linked to a tenant. Please contact the building office.']);
         }
 
@@ -57,6 +57,6 @@ class AuthController extends ApiController
 
     private function present(User $user): User
     {
-        return $user->load(['buildings:id,name', 'tenant:id,name,building_id']);
+        return $user->load(['buildings:id,name', 'tenant:id,name,building_id', 'company:id,name']);
     }
 }

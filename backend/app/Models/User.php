@@ -25,7 +25,7 @@ class User extends Authenticatable
     /** Roles that work inside the office app (everyone except tenants). */
     public const STAFF = ['admin', 'manager', 'accountant', 'ca'];
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'tenant_id', 'is_active', 'must_change_password', 'last_login_at'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'tenant_id', 'company_id', 'is_active', 'must_change_password', 'last_login_at'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -52,6 +52,21 @@ class User extends Authenticatable
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /** Tenant records a tenant login may see: its own, or every premises of its company. */
+    public function portalTenantIds(): array
+    {
+        if ($this->company_id) {
+            return array_map('intval', Tenant::where('company_id', $this->company_id)->pluck('id')->all());
+        }
+
+        return $this->tenant_id ? [(int) $this->tenant_id] : [];
     }
 
     public function isAdmin(): bool

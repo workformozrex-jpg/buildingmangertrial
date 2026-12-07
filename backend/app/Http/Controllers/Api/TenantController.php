@@ -13,10 +13,11 @@ class TenantController extends ApiController
     {
         $ids = $this->buildingIds($request);
 
-        return Tenant::with(['building:id,name', 'lease.offices:id,unit_no,floor'])
+        return Tenant::with(['building:id,name', 'company:id,name', 'lease.offices:id,unit_no,floor'])
             ->whereIn('building_id', $ids)
             ->when($request->building_id, fn ($q, $b) => $q->where('building_id', $b))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($request->company_id, fn ($q, $c) => $q->where('company_id', $c))
             ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('contact_person', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")))
             ->orderBy('name')
             ->get()
@@ -131,6 +132,7 @@ class TenantController extends ApiController
     {
         $data = $request->validate([
             'building_id' => [$tenant ? 'nullable' : 'required', 'exists:buildings,id'],
+            'company_id' => 'nullable|exists:companies,id',
             'name' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'email' => 'required|email',
