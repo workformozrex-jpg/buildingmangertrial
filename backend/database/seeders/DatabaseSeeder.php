@@ -91,9 +91,11 @@ class DatabaseSeeder extends Seeder
 
         $e = Expense::create([
             'building_id' => $b->id, 'vendor_id' => $v->id, 'expense_date' => now()->subDays(3),
-            'description' => 'Lobby lighting repair', 'amount' => 4500, 'payment_status' => 'paid', 'payment_mode' => 'upi',
-            'partner_id' => $p2->id, 'created_by' => $admin->id,
+            'description' => 'Lobby lighting repair', 'amount' => 4500, 'payment_status' => 'unpaid', 'payment_mode' => 'upi', 'created_by' => $admin->id,
         ]);
+        // Part paid: Anita paid the electrician ₹2,500 from her own pocket; ₹2,000 still due.
+        $e->payments()->create(['paid_on' => now()->subDays(2), 'amount' => 2500, 'mode' => 'upi', 'partner_id' => $p2->id, 'recorded_by' => $admin->id]);
+        $e->recalculate();
         $e->tags()->sync(Tag::where('name', 'Electrical')->pluck('id'));
     }
 }

@@ -466,6 +466,30 @@ ALTER TABLE expenses
   ADD FOREIGN KEY (bank_account_id) REFERENCES bank_accounts(id) ON DELETE SET NULL,
   ADD FOREIGN KEY (partner_id)      REFERENCES partners(id)      ON DELETE SET NULL;
 
+-- Maintenance bills paid in full or in parts
+ALTER TABLE expenses
+  ADD COLUMN amount_paid DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER gst_amount,
+  MODIFY payment_status ENUM('unpaid','partly_paid','paid') NOT NULL DEFAULT 'unpaid';
+CREATE TABLE expense_payments (
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  expense_id      BIGINT UNSIGNED NOT NULL,
+  paid_on         DATE NOT NULL,
+  amount          DECIMAL(12,2) NOT NULL,
+  mode            ENUM('cash','bank','upi','cheque') NULL,
+  bank_account_id BIGINT UNSIGNED NULL,          -- paid from the building's account
+  partner_id      BIGINT UNSIGNED NULL,          -- or by a partner from their own pocket
+  reference       VARCHAR(100) NULL,
+  notes           VARCHAR(500) NULL,
+  recorded_by     BIGINT UNSIGNED NULL,
+  created_at      TIMESTAMP NULL,
+  updated_at      TIMESTAMP NULL,
+  INDEX (expense_id, paid_on),
+  FOREIGN KEY (expense_id)      REFERENCES expenses(id)      ON DELETE CASCADE,
+  FOREIGN KEY (bank_account_id) REFERENCES bank_accounts(id) ON DELETE SET NULL,
+  FOREIGN KEY (partner_id)      REFERENCES partners(id)      ON DELETE SET NULL,
+  FOREIGN KEY (recorded_by)     REFERENCES users(id)         ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE profit_runs (                 -- profit of a period split between partners by share
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   building_id BIGINT UNSIGNED NOT NULL,

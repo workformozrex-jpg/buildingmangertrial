@@ -17,6 +17,7 @@ import Portal from './pages/Portal';
 import Companies from './pages/Companies';
 import CompanyDetail from './pages/CompanyDetail';
 import Partners from './pages/Partners';
+import VendorDetail from './pages/VendorDetail';
 import PartnerDetail from './pages/PartnerDetail';
 import PoweredBy from './components/PoweredBy';
 import SiteLayout from './site/SiteLayout';
@@ -128,6 +129,7 @@ function AppArea() {
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/vendors" element={<Contacts type="vendor" />} />
+          <Route path="/vendors/:id" element={<VendorDetail />} />
           <Route path="/employees" element={<Contacts type="employee" />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/portal" element={<Navigate to="/dashboard" replace />} />

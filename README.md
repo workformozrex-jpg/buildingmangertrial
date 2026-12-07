@@ -194,7 +194,8 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Offices** | Unit, floor, area, rent, ₹/sq ft, CAM, meter no. Status: Available, In process, Occupied, Notice period, Under maintenance — changed from the list, with full history. List view and colour-coded floor view. |
 | **Tenants** | Profile + lease (dates, rent, CAM, GST, due day, invoice day, grace days, escalation, TDS, lock-in, notice). Rent records ledger with payments, electricity bills (readings × rate), security deposit with deductions and refund, lease document uploads, next rent date with reminder button. |
 | **Invoices** | Auto-generated monthly, numbered `CODE/2026-27/0001` (restarts every April). GST split CGST/SGST or IGST. PDF with amount in words and bank details. Draft → Sent → Partly paid / Paid / Overdue → Cancelled. Record payments (with TDS), one-off invoices, reminders. |
-| **Maintenance** | Expenses with multiple tags, vendor, office, GST, paid/unpaid, bills uploaded. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
+| **Maintenance** | Bills with multiple tags, vendor (who did the work), office, GST, bills uploaded. Pay a bill in full or in **parts** — each payment says who paid it: a building bank account, or a partner from their own pocket (it goes on that partner's ledger). Status Unpaid / Partly paid / Paid, with the amount still due. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
+| **Vendor profile** | Vendors → a vendor → **Bills & work**: every bill from every building, the work done, total billed, paid and still to pay, split by building, and who paid each bill. Pay or pay the rest from there. |
 | **Vendors & employees** | Carpenter, electrician, plumber etc. and staff, with phone, buildings served, rates, AMC dates, shift, salary (admin / accountant only), ID proof uploads (ID numbers encrypted and shown masked). |
 | **Dashboard** | Outstanding, due in 7 days, collected this month, occupancy, maintenance, deposits held; upcoming rent grouped Overdue / Today / 7 days / 30 days; invoice list; 12-month collections chart; spend by tag; leases ending in 90 days; AMCs and documents expiring. |
 | **Logins & roles** | See the table below. Admin creates logins under Settings → Logins & access, or from a tenant's **Portal login** tab. Passwords can be generated automatically, shown once, and emailed; new logins must choose their own password at first sign-in. Logins can be switched off or reset (signs the person out everywhere). |
@@ -258,7 +259,9 @@ PUT    /buildings/{id}/partners   (partners: [{partner_id, share_pct}], total 10
 GET    /buildings/{id}/money-sources   POST /buildings/{id}/bank-accounts   PUT|DELETE /bank-accounts/{id}
 GET    /buildings/{id}/ledger?from=&to=   POST /buildings/{id}/partner-entries (paid_in|payout|adjustment)   DELETE /partner-entries/{id}
 GET    /buildings/{id}/profit-preview?from=&to=   POST /buildings/{id}/profit-runs   DELETE /profit-runs/{id}
-(payments and expenses take bank_account_id OR partner_id; blank = the building's default account)
+POST   /expenses/{id}/payments (amount, paid_on, mode, bank_account_id | partner_id)   DELETE /expense-payments/{id}
+GET    /contacts/{id}   (a vendor also returns bills, bill_totals and by_building)
+(rent payments and bill payments take bank_account_id OR partner_id; blank = the building's default account)
 POST   /tenants/{id}/move   (building_id, office_ids, move_date, monthly_rent, cam_charge, end_date, deposit_action, deductions, move_logins)
 ```
 

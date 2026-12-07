@@ -101,7 +101,7 @@ class BuildingFinanceController extends ApiController
     {
         $this->ensureBuilding($request, $account->building_id);
         $used = Payment::where('bank_account_id', $account->id)->exists()
-            || Expense::where('bank_account_id', $account->id)->exists()
+            || \App\Models\ExpensePayment::where('bank_account_id', $account->id)->exists()
             || PartnerEntry::where('bank_account_id', $account->id)->exists();
         abort_if($used, 422, 'Money is recorded against this account, so it cannot be deleted.');
         $account->delete();

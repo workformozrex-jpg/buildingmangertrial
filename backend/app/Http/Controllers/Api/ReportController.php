@@ -112,10 +112,10 @@ class ReportController extends ApiController
         $rows = Expense::with(['building:id,name', 'vendor:id,name,gstin,pan', 'tags:id,name', 'office:id,unit_no'])
             ->whereIn('building_id', $ids)->whereBetween('expense_date', [$from, $to])->orderBy('expense_date')->get();
 
-        return $this->csv('expenses', ['Date', 'Building', 'Office', 'Description', 'Tags', 'Vendor', 'Vendor GSTIN', 'Vendor PAN', 'Amount', 'GST', 'Paid', 'Mode'],
+        return $this->csv('expenses', ['Date', 'Building', 'Office', 'Description', 'Tags', 'Vendor', 'Vendor GSTIN', 'Vendor PAN', 'Amount', 'GST', 'Total', 'Paid so far', 'Due', 'Status', 'Mode'],
             $rows->map(fn (Expense $e) => [
                 $e->expense_date->format('d-m-Y'), $e->building?->name, $e->office?->unit_no, $e->description, $e->tags->pluck('name')->implode('; '),
-                $e->vendor?->name, $e->vendor?->gstin, $e->vendor?->pan, $e->amount, $e->gst_amount, $e->payment_status, $e->payment_mode,
+                $e->vendor?->name, $e->vendor?->gstin, $e->vendor?->pan, $e->amount, $e->gst_amount, $e->total, $e->amount_paid, $e->balance, $e->payment_status, $e->payment_mode,
             ]));
     }
 

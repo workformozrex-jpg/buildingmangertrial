@@ -110,20 +110,27 @@ export const tenantDefaults = {
   deposit: {},
 };
 
-export function expenseFields({ buildings, tags, vendors, offices, sources, paid = true }) {
+/** Bill fields. Payment fields show only when adding a bill; later payments are added with "Pay". */
+export function expenseFields({ buildings, tags, vendors, offices, sources, values = {}, isEdit }) {
+  const st = values.payment_status;
+  const total = Number(values.amount || 0) + Number(values.gst_amount || 0);
   return [
     { name: 'building_id', label: 'Building', type: 'select', required: true, options: buildings.map((b) => ({ value: b.id, label: b.name })), hidden: buildings.length === 1 },
-    { name: 'expense_date', label: 'Date', type: 'date', required: true, half: true },
-    { name: 'amount', label: 'Amount (₹)', type: 'number', required: true, half: true },
-    { name: 'description', label: 'Description', required: true, placeholder: 'e.g. Lift motor repair' },
+    { name: 'expense_date', label: 'Bill date', type: 'date', required: true, half: true },
+    { name: 'vendor_id', label: 'Vendor (who did the work)', type: 'select', half: true, options: vendors.map((v) => ({ value: v.id, label: `${v.name} (${v.category})` })) },
+    { name: 'description', label: 'Work done / description', required: true, placeholder: 'e.g. Lift motor repair' },
     { name: 'tag_ids', label: 'Tags', type: 'multiselect', required: true, options: tags.map((t) => ({ value: t.id, label: t.name, color: t.color })) },
-    { name: 'vendor_id', label: 'Vendor', type: 'select', half: true, options: vendors.map((v) => ({ value: v.id, label: `${v.name} (${v.category})` })) },
+    { name: 'amount', label: 'Bill amount (₹, before GST)', type: 'number', required: true, half: true },
+    { name: 'gst_amount', label: 'GST on the bill (₹)', type: 'number', half: true },
     { name: 'office_id', label: 'For office', type: 'select', half: true, options: offices.map((o) => ({ value: o.id, label: o.unit_no })), hidden: offices.length === 0 },
-    { name: 'gst_amount', label: 'GST amount (₹)', type: 'number', third: true },
-    { name: 'payment_status', label: 'Payment', type: 'select', required: true, third: true, options: opts(['paid', 'unpaid']) },
-    { name: 'payment_mode', label: 'Mode', type: 'select', third: true, options: PAYMENT_MODES },
-    { ...sourceField(sources, { label: 'Paid from' }), hidden: !paid || !(sources?.accounts?.length || sources?.partners?.length),
-      help: 'The building\'s bank account, or a partner who paid from their own pocket (it goes on their ledger).' },
+    { section: isEdit ? null : 'Payment', hidden: isEdit },
+    { name: 'payment_status', label: 'Payment', type: 'select', required: true, half: true, hidden: isEdit,
+      options: [{ value: 'unpaid', label: 'Not paid yet' }, { value: 'partly_paid', label: 'Part paid now' }, { value: 'paid', label: 'Paid in full' }] },
+    { name: 'paid_now', label: 'Amount paid now (₹)', type: 'number', required: true, half: true, hidden: isEdit || st !== 'partly_paid',
+      help: total ? `Bill total ₹${total.toLocaleString('en-IN')}. The rest stays due; pay it later with "Pay".` : '' },
+    { name: 'payment_mode', label: 'Mode', type: 'select', half: true, options: PAYMENT_MODES, hidden: isEdit || st === 'unpaid' },
+    { ...sourceField(sources, { label: 'Paid from' }), hidden: isEdit || st === 'unpaid' || !(sources?.accounts?.length || sources?.partners?.length),
+      help: "The building's bank account, or a partner who paid the vendor from their own pocket (it goes on their ledger). Blank = the default account." },
   ];
 }
 

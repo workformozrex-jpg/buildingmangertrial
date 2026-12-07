@@ -54,7 +54,7 @@ class PartnerController extends ApiController
     {
         abort_if($partner->buildings()->exists(), 422, 'Remove this partner from their buildings first.');
         abort_if($partner->entries()->exists(), 422, 'This partner has ledger entries. Delete those first, or keep the profile.');
-        abort_if(\App\Models\Payment::where('partner_id', $partner->id)->exists() || \App\Models\Expense::where('partner_id', $partner->id)->exists(),
+        abort_if(\App\Models\Payment::where('partner_id', $partner->id)->exists() || \App\Models\ExpensePayment::where('partner_id', $partner->id)->exists(),
             422, 'Rent or expenses are recorded against this partner. Keep the profile for the records.');
         $partner->delete();
 

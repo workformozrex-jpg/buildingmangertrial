@@ -330,3 +330,5 @@ textarea { width: 100%; resize: vertical; }
 .share-row input { width: 90px; }
 .table tfoot td { border-top: 2px solid var(--line); }
 .balance-big { font-size: 22px; font-weight: 700; }
+.as-link { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.contact-card h3 a { color: inherit; }

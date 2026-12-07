@@ -9,11 +9,38 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Expense extends BaseModel
 {
     protected $fillable = [
-        'building_id', 'office_id', 'vendor_id', 'expense_date', 'description', 'amount', 'gst_amount',
+        'building_id', 'office_id', 'vendor_id', 'expense_date', 'description', 'amount', 'gst_amount', 'amount_paid',
         'payment_status', 'payment_mode', 'bank_account_id', 'partner_id', 'created_by',
     ];
 
-    protected $casts = ['expense_date' => 'date', 'amount' => 'decimal:2', 'gst_amount' => 'decimal:2'];
+    protected $casts = ['expense_date' => 'date', 'amount' => 'decimal:2', 'gst_amount' => 'decimal:2', 'amount_paid' => 'decimal:2'];
+
+    protected $appends = ['total', 'balance'];
+
+    /** Bill total including GST. */
+    public function getTotalAttribute(): float
+    {
+        return round((float) $this->amount + (float) $this->gst_amount, 2);
+    }
+
+    public function getBalanceAttribute(): float
+    {
+        return round(max($this->total - (float) $this->amount_paid, 0), 2);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(ExpensePayment::class)->orderBy('paid_on')->orderBy('id');
+    }
+
+    /** Paid / partly paid / unpaid from the payments recorded. */
+    public function recalculate(): void
+    {
+        $paid = round((float) $this->payments()->sum('amount'), 2);
+        $this->amount_paid = $paid;
+        $this->payment_status = $paid <= 0 ? 'unpaid' : ($paid >= $this->total - 0.5 ? 'paid' : 'partly_paid');
+        $this->saveQuietly();
+    }
 
     public function building(): BelongsTo
     {

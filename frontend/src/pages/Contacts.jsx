@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth';
 import DocumentsPanel, { ID_DOC_TYPES } from '../components/DocumentsPanel';
@@ -61,7 +62,7 @@ export default function Contacts({ type }) {
               <div key={c.id} className="contact-card">
                 <div className="cc-head">
                   <div>
-                    <h3>{c.name}</h3>
+                    <h3>{vendor ? <Link to={`/vendors/${c.id}`}>{c.name}</Link> : c.name}</h3>
                     <div className="muted small">{c.category}{c.employee_code ? ` · ${c.employee_code}` : ''}</div>
                   </div>
                   {c.status !== 'active' && <Badge status={c.status} />}
@@ -76,13 +77,14 @@ export default function Contacts({ type }) {
                   {!vendor && c.shift && <div className="small">Shift: {c.shift}</div>}
                   {!vendor && c.joining_date && <div className="small">Joined {fmtDate(c.joining_date)}</div>}
                   {!vendor && sensitive && c.salary && <div className="small">Salary: {inr(c.salary)}</div>}
-                  {vendor && Number(c.total_paid) > 0 && <div className="small">Total billed: {inr(c.total_paid)}</div>}
+                  {vendor && Number(c.total_billed) > 0 && <div className="small">Billed {inr(c.total_billed)}{Number(c.total_billed) - Number(c.total_paid) > 0.5 ? <span className="bad"> · due {inr(Number(c.total_billed) - Number(c.total_paid))}</span> : ' · all paid'}</div>}
                   {c.rating && <div className="small">{'★'.repeat(c.rating)}{'☆'.repeat(5 - c.rating)}</div>}
                   <div className="small muted">{c.buildings?.length ? c.buildings.map((b) => b.name).join(', ') : 'All buildings'}</div>
                 </div>
                 <div className="cc-foot">
                   <span className={`small ${hasId ? 'good' : 'bad'}`}>{hasId ? 'ID uploaded' : 'No ID uploaded'}</span>
                   <div className="row-actions">
+                    {vendor && <Link className="btn small ghost" to={`/vendors/${c.id}`}>Bills & work</Link>}
                     <button className="btn small ghost" onClick={() => setDocsFor(c)}>ID & files ({c.documents?.length || 0})</button>
                     {can.property && <button className="btn small ghost" onClick={() => setEditing({ ...c, building_ids: c.buildings.map((b) => b.id), amc_start: c.amc_start?.slice(0, 10), amc_end: c.amc_end?.slice(0, 10), joining_date: c.joining_date?.slice(0, 10), leaving_date: c.leaving_date?.slice(0, 10) })}>Edit</button>}
                     {can.admin && <button className="btn small ghost danger-text" onClick={() => setDeleting(c)}>Delete</button>}

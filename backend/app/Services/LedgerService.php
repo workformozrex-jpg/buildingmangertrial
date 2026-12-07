@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BankAccount;
 use App\Models\Building;
 use App\Models\Expense;
+use App\Models\ExpensePayment;
 use App\Models\Partner;
 use App\Models\PartnerEntry;
 use App\Models\Payment;
@@ -61,6 +62,7 @@ class LedgerService
             'unassigned' => round(
                 $rows->where('kind', 'rent')->whereNull('bank_account_id')->whereNull('partner_id')->sum('in')
                 - $rows->where('kind', 'expense')->whereNull('bank_account_id')->whereNull('partner_id')->sum('out'), 2),
+            'bills_due' => round((float) Expense::where('building_id', $building->id)->where('payment_status', '!=', 'paid')->sum(DB::raw('amount + gst_amount - amount_paid')), 2),
             'opening_total' => round($opening, 2),
             'last_profit_run_to' => optional(ProfitRun::where('building_id', $building->id)->orderByDesc('period_to')->first())->period_to?->format('Y-m-d'),
         ];
@@ -82,11 +84,16 @@ class LedgerService
                 (float) $p->amount, 0, $p->bank_account_id, $p->partner_id, $p->bankAccount?->name, $p->partner?->name, 'payment', $p->id, $p->mode, $p->invoice_id));
         }
 
-        $expenses = Expense::where('building_id', $buildingId)->where('payment_status', 'paid')
-            ->with(['bankAccount:id,name', 'partner:id,name', 'vendor:id,name'])->get();
-        foreach ($expenses as $e) {
-            $rows->push($this->row($e->expense_date->format('Y-m-d'), 'expense', $e->description.($e->vendor ? ' — '.$e->vendor->name : ''),
-                0, (float) $e->amount + (float) $e->gst_amount, $e->bank_account_id, $e->partner_id, $e->bankAccount?->name, $e->partner?->name, 'expense', $e->id, $e->payment_mode));
+        $expPays = ExpensePayment::query()
+            ->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
+            ->where('expenses.building_id', $buildingId)
+            ->with(['expense:id,description,vendor_id,amount,gst_amount,amount_paid', 'expense.vendor:id,name', 'bankAccount:id,name', 'partner:id,name'])
+            ->select('expense_payments.*')->get();
+        foreach ($expPays as $x) {
+            $e = $x->expense;
+            $part = abs((float) $x->amount - $e->total) > 0.5 ? ' (part payment of ₹'.number_format($e->total, 0).')' : '';
+            $rows->push($this->row($x->paid_on->format('Y-m-d'), 'expense', $e->description.($e->vendor ? ' — '.$e->vendor->name : '').$part,
+                0, (float) $x->amount, $x->bank_account_id, $x->partner_id, $x->bankAccount?->name, $x->partner?->name, 'expense_payment', $x->id, $x->mode));
         }
 
         $entries = PartnerEntry::where('building_id', $buildingId)->whereIn('type', ['paid_in', 'payout'])
@@ -127,7 +134,7 @@ class LedgerService
     {
         $ids = $building->bankAccounts->pluck('id');
         $in = Payment::whereIn('bank_account_id', $ids)->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
-        $out = Expense::whereIn('bank_account_id', $ids)->where('payment_status', 'paid')->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount + gst_amount) s')->pluck('s', 'bank_account_id');
+        $out = ExpensePayment::whereIn('bank_account_id', $ids)->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
         $paidIn = PartnerEntry::whereIn('bank_account_id', $ids)->where('type', 'paid_in')->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
         $payouts = PartnerEntry::whereIn('bank_account_id', $ids)->where('type', 'payout')->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
 
@@ -165,9 +172,9 @@ class LedgerService
         $took = (float) Payment::where('payments.partner_id', $partnerId)
             ->when($buildingId, fn ($q) => $q->join('invoices', 'invoices.id', '=', 'payments.invoice_id')->where('invoices.building_id', $buildingId))
             ->sum('payments.amount');
-        $paidExp = (float) Expense::where('partner_id', $partnerId)->where('payment_status', 'paid')
-            ->when($buildingId, fn ($q) => $q->where('building_id', $buildingId))
-            ->sum(DB::raw('amount + gst_amount'));
+        $paidExp = (float) ExpensePayment::where('expense_payments.partner_id', $partnerId)
+            ->when($buildingId, fn ($q) => $q->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')->where('expenses.building_id', $buildingId))
+            ->sum('expense_payments.amount');
         $e = PartnerEntry::where('partner_id', $partnerId)->when($buildingId, fn ($q) => $q->where('building_id', $buildingId))
             ->groupBy('type')->selectRaw('type, SUM(amount) s')->pluck('s', 'type');
 
@@ -204,11 +211,15 @@ class LedgerService
                 'debit' => (float) $p->amount, 'credit' => 0.0, 'ref_type' => 'payment', 'ref_id' => $p->id]);
         }
 
-        $expenses = Expense::where('partner_id', $partner->id)->where('payment_status', 'paid')->whereIn('building_id', $ids)->with('vendor:id,name')->get();
-        foreach ($expenses as $x) {
-            $rows->push(['date' => $x->expense_date->format('Y-m-d'), 'building_id' => $x->building_id, 'kind' => 'expense_paid',
-                'description' => 'Paid expense: '.$x->description.($x->vendor ? ' — '.$x->vendor->name : ''),
-                'debit' => 0.0, 'credit' => (float) $x->amount + (float) $x->gst_amount, 'ref_type' => 'expense', 'ref_id' => $x->id]);
+        $expPays = ExpensePayment::query()->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
+            ->where('expense_payments.partner_id', $partner->id)->whereIn('expenses.building_id', $ids)
+            ->with(['expense:id,description,vendor_id,amount,gst_amount', 'expense.vendor:id,name'])
+            ->select('expense_payments.*', 'expenses.building_id as b_id')->get();
+        foreach ($expPays as $x) {
+            $e = $x->expense;
+            $rows->push(['date' => $x->paid_on->format('Y-m-d'), 'building_id' => (int) $x->b_id, 'kind' => 'expense_paid',
+                'description' => 'Paid '.($e->vendor ? $e->vendor->name.' for ' : 'expense: ').$e->description.(abs((float) $x->amount - $e->total) > 0.5 ? ' (part of ₹'.number_format($e->total, 0).')' : ''),
+                'debit' => 0.0, 'credit' => (float) $x->amount, 'ref_type' => 'expense_payment', 'ref_id' => $x->id]);
         }
 
         $entries = PartnerEntry::where('partner_id', $partner->id)->whereIn('building_id', $ids)->with('bankAccount:id,name')->get();
@@ -247,8 +258,9 @@ class LedgerService
         $income = (float) Payment::join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->where('invoices.building_id', $building->id)
             ->whereBetween('payments.paid_on', [$from, $to])->sum('payments.amount');
-        $expenses = (float) Expense::where('building_id', $building->id)->where('payment_status', 'paid')
-            ->whereBetween('expense_date', [$from, $to])->sum(DB::raw('amount + gst_amount'));
+        $expenses = (float) ExpensePayment::join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
+            ->where('expenses.building_id', $building->id)
+            ->whereBetween('expense_payments.paid_on', [$from, $to])->sum('expense_payments.amount');
         $profit = round($income - $expenses, 2);
         $overlap = ProfitRun::where('building_id', $building->id)
             ->whereDate('period_from', '<=', $to)->whereDate('period_to', '>=', $from)->first();

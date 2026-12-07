@@ -139,6 +139,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/expenses', [ExpenseController::class, 'store']);
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update']);
         Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy']);
+        Route::post('/expenses/{expense}/payments', [ExpenseController::class, 'storePayment']);
 
         Route::post('/documents', [DocumentController::class, 'store']);
         Route::delete('/documents/{document}', [DocumentController::class, 'destroy']);
@@ -148,6 +149,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin,accountant')->group(function () {
         Route::post('/invoices/{invoice}/cancel', [InvoiceController::class, 'cancel']);
         Route::delete('/payments/{payment}', [InvoiceController::class, 'destroyPayment']);
+        Route::delete('/expense-payments/{payment}', [ExpenseController::class, 'destroyPayment']);
         Route::post('/invoices/generate', [InvoiceController::class, 'generate']);
     });
 
