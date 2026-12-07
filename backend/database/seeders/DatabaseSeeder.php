@@ -51,7 +51,10 @@ class DatabaseSeeder extends Seeder
         foreach ([['G-1', 'Ground', 800, 64000], ['1-A', '1', 1200, 90000], ['1-B', '1', 1000, 75000], ['2-A', '2', 1500, 112000], ['3-A', '3', 2000, 150000]] as [$unit, $floor, $area, $rent]) {
             $offices[$unit] = Office::create([
                 'building_id' => $b->id, 'unit_no' => $unit, 'floor' => $floor, 'carpet_area' => $area,
-                'asking_rent' => $rent, 'cam_charge' => $area * 8, 'furnishing' => 'warm_shell', 'meter_no' => "MTR-{$unit}",
+                'asking_rent' => $rent, 'cam_charge' => $area * 8, 'furnishing' => 'furnished', 'meter_no' => "MTR-{$unit}",
+                'seats' => (int) round($area / 60), 'space_type' => $area >= 1500 ? 'floor' : 'private_office',
+                'amenities' => 'Air conditioning, Pantry, Washroom, Power backup, High-speed internet',
+                'description' => "Fully furnished {$area} sq ft office on floor {$floor}, ready to move in.",
             ]);
         }
 

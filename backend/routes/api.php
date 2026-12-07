@@ -8,7 +8,9 @@ use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\OfficeController;
+use App\Http\Controllers\Api\OfficePhotoController;
 use App\Http\Controllers\Api\PortalController;
+use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TenantController;
@@ -27,6 +29,12 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+// ---------- Public website (no login): offices available right now ----------
+Route::middleware('throttle:120,1')->prefix('public')->group(function () {
+    Route::get('/offices', [PublicController::class, 'offices']);
+    Route::get('/offices/{office}', [PublicController::class, 'office']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     // ---------- Every login ----------
@@ -71,6 +79,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // ---------- Admin + manager: property operations ----------
     Route::middleware('role:admin,manager')->group(function () {
         Route::post('/buildings/{building}/offices', [OfficeController::class, 'store']);
+        Route::get('/offices/{office}/photos', [OfficePhotoController::class, 'index']);
+        Route::post('/offices/{office}/photos', [OfficePhotoController::class, 'store']);
+        Route::put('/office-photos/{photo}', [OfficePhotoController::class, 'update']);
+        Route::delete('/office-photos/{photo}', [OfficePhotoController::class, 'destroy']);
         Route::put('/offices/{office}', [OfficeController::class, 'update']);
         Route::delete('/offices/{office}', [OfficeController::class, 'destroy']);
 

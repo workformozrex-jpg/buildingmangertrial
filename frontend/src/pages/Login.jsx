@@ -17,7 +17,7 @@ export default function Login() {
     setErr('');
     try {
       await login(email, password);
-      nav('/', { replace: true });
+      nav('/dashboard', { replace: true }); // tenants are sent on to their portal
     } catch (e2) {
       setErr(errorMessage(e2));
     } finally {
@@ -41,6 +41,7 @@ export default function Login() {
         </div>
         {err && <div className="form-error">{err}</div>}
         <button className="btn primary block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <a href="/" className="back-site">← Back to the website</a>
       </form>
     </div>
   );

@@ -80,18 +80,37 @@ CREATE TABLE offices (
   floor           VARCHAR(20)  NOT NULL,
   carpet_area     DECIMAL(10,2) NOT NULL,
   super_area      DECIMAL(10,2) NULL,
+  seats           SMALLINT UNSIGNED NULL,
+  space_type      ENUM('private_office','cabin','coworking','meeting_room','floor') NOT NULL DEFAULT 'private_office',
   asking_rent     DECIMAL(12,2) NOT NULL,
   cam_charge      DECIMAL(12,2) NOT NULL DEFAULT 0,
   furnishing      ENUM('bare_shell','warm_shell','furnished') NULL,
   parking_slots   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   meter_no        VARCHAR(50) NULL,
   amenities       VARCHAR(500) NULL,
+  description     TEXT NULL,                       -- shown on the website
   status          ENUM('available','in_process','occupied','notice','maintenance') NOT NULL DEFAULT 'available',
+  show_on_website TINYINT(1) NOT NULL DEFAULT 1,
   notes           TEXT NULL,
   created_at      TIMESTAMP NULL,
   updated_at      TIMESTAMP NULL,
   UNIQUE KEY uq_office_unit (building_id, unit_no),
   FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Office photos for the public website (files on the "public" disk; sort_order 0 = cover)
+CREATE TABLE office_photos (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  office_id   BIGINT UNSIGNED NOT NULL,
+  path        VARCHAR(500) NOT NULL,
+  caption     VARCHAR(255) NULL,
+  sort_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  uploaded_by BIGINT UNSIGNED NULL,
+  created_at  TIMESTAMP NULL,
+  updated_at  TIMESTAMP NULL,
+  INDEX (office_id, sort_order),
+  FOREIGN KEY (office_id)   REFERENCES offices(id) ON DELETE CASCADE,
+  FOREIGN KEY (uploaded_by) REFERENCES users(id)   ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE office_status_history (

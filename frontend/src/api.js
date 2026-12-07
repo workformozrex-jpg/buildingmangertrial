@@ -14,7 +14,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 && !err.config.url.endsWith('/login')) {
+    if (err.response?.status === 401 && !err.config.url.endsWith('/login') && !err.config.url.startsWith('/public') && err.config.url !== '/me') {
       localStorage.removeItem('bm_token');
       window.location.href = '/login';
     }

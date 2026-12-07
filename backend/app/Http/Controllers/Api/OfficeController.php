@@ -14,7 +14,7 @@ class OfficeController extends ApiController
         $this->ensureBuilding($request, $building->id);
 
         $offices = $building->offices()
-            ->with(['leases' => fn ($q) => $q->whereIn('status', ['active', 'draft'])->with('tenant:id,name')])
+            ->with(['leases' => fn ($q) => $q->whereIn('status', ['active', 'draft'])->with('tenant:id,name'), 'photos'])
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->floor, fn ($q, $f) => $q->where('floor', $f))
             ->orderByRaw('CAST(floor AS SIGNED), floor, unit_no')
@@ -56,6 +56,9 @@ class OfficeController extends ApiController
     {
         $this->ensureBuilding($request, $office->building_id);
         abort_if($office->leases()->where('status', 'active')->exists(), 422, 'Office has an active lease.');
+        foreach ($office->photos as $photo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($photo->path);
+        }
         $office->delete();
 
         return response()->noContent();
@@ -70,11 +73,15 @@ class OfficeController extends ApiController
 
     private function validated(Request $request, int $buildingId, ?Office $office = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'unit_no' => ['required', 'string', 'max:50', Rule::unique('offices')->where('building_id', $buildingId)->ignore($office?->id)],
             'floor' => 'required|string|max:20',
             'carpet_area' => 'required|numeric|min:1',
             'super_area' => 'nullable|numeric|min:0',
+            'seats' => 'nullable|integer|min:1|max:5000',
+            'space_type' => ['nullable', Rule::in(Office::SPACE_TYPES)],
+            'description' => 'nullable|string|max:2000',
+            'show_on_website' => 'boolean',
             'asking_rent' => 'required|numeric|min:0',
             'cam_charge' => 'nullable|numeric|min:0',
             'furnishing' => 'nullable|in:bare_shell,warm_shell,furnished',
@@ -84,5 +91,10 @@ class OfficeController extends ApiController
             'status' => ['nullable', Rule::in(Office::STATUSES)],
             'notes' => 'nullable|string|max:2000',
         ]);
+        if (empty($data['space_type'])) {
+            unset($data['space_type']);
+        }
+
+        return $data;
     }
 }

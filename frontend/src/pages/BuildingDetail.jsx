@@ -7,6 +7,7 @@ import ExpensesPanel from '../components/ExpensesPanel';
 import { buildingFields, officeFields } from '../components/forms';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
+import OfficePhotos from '../components/OfficePhotos';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { fmtDate, inr, label, opts } from '../utils';
 
@@ -72,6 +73,7 @@ function OfficesTab({ buildingId, onChanged }) {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [history, setHistory] = useState(null);
+  const [photosFor, setPhotosFor] = useState(null);
   const { data, loading, reload } = useLoad(() => api.get(`/buildings/${buildingId}/offices`).then((r) => r.data), [buildingId]);
 
   const refresh = () => { reload(); onChanged(); };
@@ -125,7 +127,12 @@ function OfficesTab({ buildingId, onChanged }) {
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id}>
-                  <td><strong>{o.unit_no}</strong></td>
+                  <td>
+                    <div className="office-cell">
+                      {o.photos?.[0] ? <img src={o.photos[0].url} alt="" className="thumb" /> : <span className="thumb empty" aria-hidden="true" />}
+                      <div><strong>{o.unit_no}</strong>{o.show_on_website === false && <div className="small muted">Hidden from website</div>}</div>
+                    </div>
+                  </td>
                   <td>{o.floor}</td>
                   <td className="num">{Number(o.carpet_area).toLocaleString('en-IN')}</td>
                   <td className="num">{inr(o.asking_rent)}</td>
@@ -139,6 +146,7 @@ function OfficesTab({ buildingId, onChanged }) {
                   </td>
                   <td>{o.current_tenant ? <Link to={`/tenants/${o.current_tenant.id}`}>{o.current_tenant.name}</Link> : '—'}</td>
                   <td className="row-actions">
+                    <button className="btn small ghost" onClick={() => setPhotosFor(o)}>Photos ({o.photos?.length || 0})</button>
                     <button className="btn small ghost" onClick={() => showHistory(o)}>History</button>
                     {can.property && <button className="btn small ghost" onClick={() => setEditing(o)}>Edit</button>}
                     {can.property && !o.current_tenant && <button className="btn small ghost danger-text" onClick={() => setDeleting(o)}>Delete</button>}
@@ -156,6 +164,7 @@ function OfficesTab({ buildingId, onChanged }) {
               <div className="floor-tiles">
                 {rows.filter((o) => o.floor === f).map((o) => (
                   <button key={o.id} className={`tile t-${o.status}`} onClick={() => can.property && setEditing(o)}>
+                    {o.photos?.[0] && <img src={o.photos[0].url} alt="" className="tile-photo" />}
                     <strong>{o.unit_no}</strong>
                     <span>{Number(o.carpet_area).toLocaleString('en-IN')} sq ft</span>
                     <span>{inr(o.asking_rent)}</span>
@@ -169,7 +178,7 @@ function OfficesTab({ buildingId, onChanged }) {
       )}
 
       {editing && (
-        <FormModal title={editing.id ? `Edit office ${editing.unit_no}` : 'Add office'} fields={officeFields} initial={editing}
+        <FormModal title={editing.id ? `Edit office ${editing.unit_no}` : 'Add office'} fields={officeFields} initial={{ show_on_website: true, space_type: 'private_office', ...editing }} wide
           onSubmit={async (v) => {
             if (editing.id) await api.put(`/offices/${editing.id}`, v); else await api.post(`/buildings/${buildingId}/offices`, v);
             toast('Office saved.');
@@ -177,6 +186,7 @@ function OfficesTab({ buildingId, onChanged }) {
           }}
           onClose={() => setEditing(null)} />
       )}
+      {photosFor && <OfficePhotos office={photosFor} onClose={() => setPhotosFor(null)} onChanged={reload} />}
       {deleting && <Confirm text={`Delete office ${deleting.unit_no}?`} onClose={() => setDeleting(null)} onYes={async () => { await api.delete(`/offices/${deleting.id}`); toast('Office deleted.'); refresh(); }} />}
       {history && (
         <Modal title={`Status history — ${history.office.unit_no}`} onClose={() => setHistory(null)}>

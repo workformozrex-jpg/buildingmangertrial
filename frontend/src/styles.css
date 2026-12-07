@@ -284,3 +284,20 @@ textarea { width: 100%; resize: vertical; }
 .portal-brand { display: flex; align-items: center; gap: 12px; }
 .portal-brand img { border-radius: 8px; }
 .portal-me { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Office photos (app) ---------- */
+.office-cell { display: flex; gap: 10px; align-items: center; }
+.thumb { width: 52px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; background: #eef0f3; display: inline-block; }
+.tile-photo { width: 100%; height: 70px; object-fit: cover; border-radius: 4px; margin-bottom: 4px; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+.photo-grid figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; background: #fff; }
+.photo-grid figure.cover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.photo-grid figcaption { padding: 8px; display: grid; gap: 6px; }
+.photo-grid figcaption input { width: 100%; min-height: 34px; font-size: 14px; }
+.cover-tag { position: absolute; top: 8px; left: 8px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.upload-btn { cursor: pointer; }
+.upload-btn.disabled { opacity: .6; pointer-events: none; }
+
+.back-site { text-align: center; font-size: 14px; color: var(--muted); }
+.site-link { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px !important; font-size: 14px; }

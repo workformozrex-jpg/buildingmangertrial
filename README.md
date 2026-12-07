@@ -6,6 +6,11 @@ A web app to manage office buildings: buildings → offices → tenants, rent an
 security deposits, lease documents, automatic monthly rent invoices with reminders, maintenance
 expenses with tags, a vendor / employee directory with ID uploads, and a dashboard.
 
+The project has two parts in one frontend:
+
+- **Public website** — `/` Home, `/offices` Available offices (live from the app, with photos), `/offices/:id`, `/about`, `/contact`. **Login** in the header goes to `/login`.
+- **The app** — `/login`, then `/dashboard` for staff or `/portal` for tenants.
+
 ```
 building-manager/
 ├── database/schema.sql      MySQL 8 schema (same tables as the Laravel migrations)
@@ -66,6 +71,7 @@ Create the database and tables:
 ```bash
 mysql -u root -p -e "CREATE DATABASE building_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan migrate --seed
+php artisan storage:link         # makes uploaded office photos visible to the website
 php artisan serve                # API on http://127.0.0.1:8000
 ```
 
@@ -89,10 +95,13 @@ Delete the sample building's tenant and offices from the app before going live, 
 
 Delete the sample logins (Settings → Logins & access) before going live.
 
-Add to `.env` so emailed sign-in details link to your app:
+Add to `.env`:
 
 ```dotenv
-FRONTEND_URL=https://app.yourdomain.com
+FRONTEND_URL=https://thecorporatecanvas.com   # where the website + app are served (used in emailed links)
+APP_URL=https://api.thecorporatecanvas.com    # the API's own address (used in office photo links)
+WEBSITE_SHOW_RENT=false                       # true = show asking rent on the website
+WEBSITE_STATUSES=available                    # add ,in_process to also list "Available soon" offices
 ```
 
 ### Automatic invoices and reminders
@@ -113,7 +122,10 @@ On the server add **one** cron entry so Laravel's scheduler runs:
 To test without waiting: `php artisan invoices:generate --date=2027-01-01`, or click
 **Run invoice generation now** on the dashboard (admin / accountant).
 
-## 3. Frontend (React)
+## 3. Website + app frontend (React)
+
+Website text and contact details (phone, WhatsApp, email, address, locations, features, amenities) are in
+`frontend/src/site/siteConfig.js` — edit them there.
 
 ```bash
 cd building-manager/frontend
@@ -128,8 +140,15 @@ cp .env.example .env             # set VITE_API_URL=https://api.yourdomain.com/a
 npm run build                    # static files in dist/ — serve with nginx / Apache
 ```
 
-If the frontend and API are on different domains, add the frontend's address to
-`allowed_origins` in the API's `config/cors.php`. Serve `dist/` with a fallback to `index.html`
+### Deploying the website on Vercel (replacing corparatecanvas.vercel.app)
+
+1. Host the Laravel API on a server with PHP and MySQL (e.g. a VPS at `api.thecorporatecanvas.com`) and run the cron line above.
+2. In Vercel, import the GitHub repository, set **Root Directory** to `frontend`, framework **Vite**.
+3. Add the environment variable `VITE_API_URL=https://api.thecorporatecanvas.com/api` and deploy.
+   `frontend/vercel.json` already sends every page address to the app, so `/offices` and `/login` load correctly.
+4. In the API's `config/cors.php`, add your website address (e.g. `https://thecorporatecanvas.com`, `https://corparatecanvas.vercel.app`) to `allowed_origins`.
+
+If the frontend and API are on different domains, step 4 is required. Serve `dist/` with a fallback to `index.html`
 so page refreshes work (nginx: `try_files $uri /index.html;`).
 
 ---
@@ -147,6 +166,7 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Dashboard** | Outstanding, due in 7 days, collected this month, occupancy, maintenance, deposits held; upcoming rent grouped Overdue / Today / 7 days / 30 days; invoice list; 12-month collections chart; spend by tag; leases ending in 90 days; AMCs and documents expiring. |
 | **Logins & roles** | See the table below. Admin creates logins under Settings → Logins & access, or from a tenant's **Portal login** tab. Passwords can be generated automatically, shown once, and emailed; new logins must choose their own password at first sign-in. Logins can be switched off or reset (signs the person out everywhere). |
 | **Reports** | GST summary by month (taxable, CGST, SGST, IGST), collections and TDS, expenses; CSV downloads of the sales register, receipts & TDS and expenses for the CA (open in Excel, import into Tally). Defaults to the current financial year. |
+| **Website & office photos** | Each office has **Photos** in the app (Buildings → building → Offices): upload up to 20 photos, set the cover, add captions. Offices marked **Available** with "Show on website" ticked appear on the website's Available offices page with their photos, type, area, seats, floor, furnishing, parking, amenities and description. When an office is let, it disappears from the website automatically. Enquiry buttons open WhatsApp, phone or email with the office details filled in. |
 | **Tenant portal** | A tenant signs in and sees only their own invoices (view / download PDF), payments, electricity bills, deposit, lease documents and lease terms, plus how to pay. Draft invoices stay hidden until issued. |
 
 ### Who can do what
@@ -174,6 +194,8 @@ All under `/api`, token auth (`Authorization: Bearer <token>` from `POST /api/lo
 POST   /login                         GET  /me                POST /logout      POST /me/password
 GET    /portal                        GET  /portal/invoices/{id}/pdf   GET /portal/documents/{id}/download   (tenant logins)
 GET    /reports/gst-summary?from=&to=&building_id=   GET /reports/invoices.csv | payments.csv | expenses.csv
+GET    /public/offices   GET /public/offices/{id}     (no login — the website's available offices)
+GET|POST /offices/{id}/photos (multipart photos[])   PUT|DELETE /office-photos/{id}  (make_cover, caption)
 GET    /dashboard?building_id=
 GET    /buildings                     POST /buildings         GET|PUT|DELETE /buildings/{id}
 GET    /buildings/{id}/offices        POST /buildings/{id}/offices

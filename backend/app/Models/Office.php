@@ -11,8 +11,8 @@ class Office extends BaseModel
     public const STATUSES = ['available', 'in_process', 'occupied', 'notice', 'maintenance'];
 
     protected $fillable = [
-        'building_id', 'unit_no', 'floor', 'carpet_area', 'super_area', 'asking_rent', 'cam_charge',
-        'furnishing', 'parking_slots', 'meter_no', 'amenities', 'status', 'notes',
+        'building_id', 'unit_no', 'floor', 'carpet_area', 'super_area', 'seats', 'space_type', 'asking_rent', 'cam_charge',
+        'furnishing', 'parking_slots', 'meter_no', 'amenities', 'description', 'status', 'show_on_website', 'notes',
     ];
 
     protected $casts = [
@@ -20,7 +20,10 @@ class Office extends BaseModel
         'super_area' => 'decimal:2',
         'asking_rent' => 'decimal:2',
         'cam_charge' => 'decimal:2',
+        'show_on_website' => 'boolean',
     ];
+
+    public const SPACE_TYPES = ['private_office', 'cabin', 'coworking', 'meeting_room', 'floor'];
 
     protected $appends = ['rate_per_sqft'];
 
@@ -32,6 +35,12 @@ class Office extends BaseModel
     public function leases(): BelongsToMany
     {
         return $this->belongsToMany(Lease::class);
+    }
+
+    /** Photos in display order; the first is the cover on the website. */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(OfficePhoto::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function statusHistory(): HasMany

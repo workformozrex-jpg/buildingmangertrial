@@ -1,6 +1,14 @@
 // Field lists for the add / edit forms. Names match the Laravel API.
 import { opts, PAYMENT_MODES } from '../utils';
 
+const SPACE_TYPES = [
+  { value: 'private_office', label: 'Private office' },
+  { value: 'cabin', label: 'Private cabin' },
+  { value: 'coworking', label: 'Coworking seats' },
+  { value: 'meeting_room', label: 'Meeting room' },
+  { value: 'floor', label: 'Full floor' },
+];
+
 export const buildingFields = [
   { section: 'Building' },
   { name: 'name', label: 'Building name', required: true, half: true },
@@ -31,15 +39,23 @@ export const officeFields = [
   { name: 'floor', label: 'Floor', required: true, half: true, placeholder: 'Ground, 1, 2…' },
   { name: 'carpet_area', label: 'Carpet area (sq ft)', type: 'number', required: true, half: true },
   { name: 'super_area', label: 'Super built-up area (sq ft)', type: 'number', half: true },
+  { name: 'space_type', label: 'Type of space', type: 'select', half: true, options: SPACE_TYPES },
+  { name: 'seats', label: 'Seats (workstations)', type: 'number', half: true },
   { name: 'asking_rent', label: 'Rent (₹ / month)', type: 'number', required: true, half: true },
   { name: 'cam_charge', label: 'Maintenance / CAM (₹ / month)', type: 'number', half: true },
   { name: 'status', label: 'Occupancy status', type: 'select', required: true, half: true, options: opts(['available', 'in_process', 'occupied', 'notice', 'maintenance']) },
   { name: 'furnishing', label: 'Furnishing', type: 'select', half: true, options: [{ value: 'bare_shell', label: 'Bare shell' }, { value: 'warm_shell', label: 'Warm shell' }, { value: 'furnished', label: 'Furnished' }] },
   { name: 'parking_slots', label: 'Parking slots', type: 'number', half: true },
   { name: 'meter_no', label: 'Electricity meter no.', half: true },
-  { name: 'amenities', label: 'Amenities', placeholder: 'AC, pantry, washroom' },
-  { name: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
+  { name: 'amenities', label: 'Amenities (comma separated — shown on the website)', placeholder: 'AC, pantry, washroom, power backup' },
+  { section: 'Website' },
+  { name: 'show_on_website', type: 'checkbox', checkLabel: 'Show on the website while this office is Available' },
+  { name: 'description', label: 'Description for the website', type: 'textarea', rows: 3, placeholder: 'e.g. Corner office with natural light, 2 cabins and a 6-seat meeting room.' },
+  { section: 'Internal' },
+  { name: 'notes', label: 'Notes (not shown on the website)', type: 'textarea', rows: 2 },
 ];
+
+export const SPACE_TYPE_LABEL = { private_office: 'Private office', cabin: 'Private cabin', coworking: 'Coworking seats', meeting_room: 'Meeting room', floor: 'Full floor' };
 
 /** offices: offices the tenant may take (free ones + their current ones). */
 export function tenantFields(offices, isEdit) {
