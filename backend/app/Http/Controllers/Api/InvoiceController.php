@@ -116,14 +116,15 @@ class InvoiceController extends ApiController
         $invoice->load('tenant', 'building');
         $kind = $invoice->due_date->isPast() && ! $invoice->due_date->isToday() ? 'overdue' : ($invoice->due_date->isToday() ? 'due_today' : 'upcoming');
 
+        $mail = new RentReminderMail($invoice, $kind);
         try {
-            Mail::to($invoice->tenant->email)->cc($invoice->tenant->ccEmails())->send(new RentReminderMail($invoice, $kind));
+            Mail::to($invoice->tenant->email)->cc($invoice->tenant->ccEmails())->send($mail);
             $ok = true;
         } catch (\Throwable $e) {
             report($e);
             $ok = false;
         }
-        ReminderLog::create(['type' => 'manual', 'invoice_id' => $invoice->id, 'tenant_id' => $invoice->tenant_id, 'channel' => 'email', 'sent_to' => $invoice->tenant->email, 'status' => $ok ? 'sent' : 'failed']);
+        ReminderLog::record(['type' => 'manual', 'invoice_id' => $invoice->id, 'tenant_id' => $invoice->tenant_id, 'sent_to' => $invoice->tenant->email, 'subject' => $mail->subjectLine(), 'status' => $ok ? 'sent' : 'failed']);
 
         return ['sent' => $ok, 'message' => $ok ? "Reminder emailed to {$invoice->tenant->email}." : 'Reminder email failed. Check mail settings.'];
     }

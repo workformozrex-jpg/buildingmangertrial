@@ -129,7 +129,7 @@ class InvoiceService
             return [$invoice, $elec];
         });
 
-        if ($building->auto_send_invoices) {
+        if ($building->auto_send_invoices && \App\Support\EmailSchedule::get()['invoice_auto_email']) {
             $this->sendTogether(array_values(array_filter([$invoice->fresh(), $elec?->fresh()])));
         }
 
@@ -259,8 +259,9 @@ class InvoiceService
             return false;
         }
         $tenant = $invoices[0]->tenant()->first();
+        $mail = new InvoiceMail($invoices);
         try {
-            Mail::to($tenant->email)->cc($tenant->ccEmails())->send(new InvoiceMail($invoices));
+            Mail::to($tenant->email)->cc($tenant->ccEmails())->send($mail);
             $ok = true;
         } catch (\Throwable $e) {
             report($e);
@@ -274,9 +275,9 @@ class InvoiceService
             $invoice->sent_at = now();
             $invoice->save();
             $invoice->recalculate();
-            ReminderLog::create([
+            ReminderLog::record([
                 'type' => 'invoice', 'invoice_id' => $invoice->id, 'tenant_id' => $invoice->tenant_id,
-                'channel' => 'email', 'sent_to' => $tenant->email, 'status' => $ok ? 'sent' : 'failed',
+                'sent_to' => $tenant->email, 'subject' => $mail->subjectLine(), 'status' => $ok ? 'sent' : 'failed',
             ]);
         }
 

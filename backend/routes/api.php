@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\OfficePhotoController;
 use App\Http\Controllers\Api\PartnerController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TemplatesController;
+use App\Http\Controllers\Api\EmailsController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
@@ -141,6 +142,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invoices', [InvoiceController::class, 'store']);
         Route::post('/invoices/{invoice}/send', [InvoiceController::class, 'send']);
         Route::post('/invoices/{invoice}/remind', [InvoiceController::class, 'remind']);
+
+        // Emails: log, schedule, rent increase / renewal notices, send again
+        Route::get('/emails', [EmailsController::class, 'log']);
+        Route::get('/settings/email-schedule', [EmailsController::class, 'schedule']);
+        Route::get('/tenants/{tenant}/notices/{kind}', [EmailsController::class, 'previewNotice']);
+        Route::post('/tenants/{tenant}/notices/{kind}', [EmailsController::class, 'sendNotice']);
+        Route::post('/emails/{log}/resend', [EmailsController::class, 'resend']);
         Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'storePayment']);
         Route::post('/tenants/{tenant}/electricity-invoice', [InvoiceController::class, 'electricity']);
         Route::put('/tenants/{tenant}/deposit', [TenantRecordsController::class, 'saveDeposit']);
@@ -179,6 +187,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Formats: email texts, invoice texts, rent agreement template
         Route::put('/settings/templates/{key}', [TemplatesController::class, 'update']);
+        Route::put('/settings/email-schedule', [EmailsController::class, 'updateSchedule']);
         Route::delete('/settings/templates/{key}', [TemplatesController::class, 'reset']);
         Route::post('/settings/agreement-template', [TemplatesController::class, 'uploadAgreementTemplate']);
         Route::delete('/settings/agreement-template', [TemplatesController::class, 'resetAgreementTemplate']);

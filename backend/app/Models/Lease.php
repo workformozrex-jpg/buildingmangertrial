@@ -51,6 +51,29 @@ class Lease extends BaseModel
         return round($rent, 2);
     }
 
+    /**
+     * The next rent escalation within this lease after $from (today by default):
+     * ['date' => Carbon, 'current' => rent before, 'new' => rent after], or null.
+     */
+    public function nextEscalation(?Carbon $from = null): ?array
+    {
+        $from = ($from ?? now())->copy()->startOfDay();
+        if ($this->escalation_pct <= 0 || $this->escalation_every_months <= 0) {
+            return null;
+        }
+        for ($k = 1; $k <= 50; $k++) {
+            $date = $this->start_date->copy()->addMonthsNoOverflow($k * $this->escalation_every_months);
+            if ($date->gt($this->end_date)) {
+                return null;
+            }
+            if ($date->gte($from)) {
+                return ['date' => $date, 'current' => $this->currentRent($date->copy()->subDay()), 'new' => $this->currentRent($date)];
+            }
+        }
+
+        return null;
+    }
+
     /** Day of month this lease is invoiced on (lease override, else building setting). */
     public function invoiceDay(): int
     {

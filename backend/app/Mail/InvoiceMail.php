@@ -69,9 +69,14 @@ class InvoiceMail extends Mailable
         ];
     }
 
+    public function subjectLine(): string
+    {
+        return Templates::render(Templates::get('email_invoice')['subject'], $this->vars());
+    }
+
     public function envelope(): Envelope
     {
-        return new Envelope(subject: Templates::render(Templates::get('email_invoice')['subject'], $this->vars()));
+        return new Envelope(subject: $this->subjectLine());
     }
 
     public function content(): Content

@@ -71,6 +71,24 @@ This message contains confidential information and is intended only for the indi
                 ],
                 'placeholders' => ['invoice_no' => 'Invoice number', 'due_date' => 'Due date', 'balance' => 'Amount still due', 'days_overdue' => 'Days since the due date', 'building' => 'Building name'] + $common,
             ],
+            'email_rent_increase' => [
+                'label' => 'Rent increase intimation',
+                'help' => 'Sent before a rent escalation falls due under the lease (timing in Schedule).',
+                'fields' => [
+                    'subject' => 'Intimation of rent revision — {{offices}}, {{building}} w.e.f. {{effective_date}}',
+                    'body' => "Dear {{contact_person}},\n\nGreetings from {{company_name}}.\n\nAs per the rent agreement for {{offices}}, {{building}}, the monthly rent is due for revision by {{increase_pct}}% with effect from {{effective_date}}.\n\nCurrent monthly rent: Rs. {{current_rent}} + GST\nRevised monthly rent from {{effective_date}}: Rs. {{new_rent}} + GST\n\nRent invoices from {{effective_month}} onwards will be raised at the revised rent. This is an advance intimation for your records and budgeting. In case of any query, please reply to this email.\n\n".self::DISCLAIMER."\n\n".self::SIGNATURE,
+                ],
+                'placeholders' => self::leasePh() + $common,
+            ],
+            'email_lease_expiry' => [
+                'label' => 'Lease ending — renewal notice',
+                'help' => 'Sent before the lease tenure completes, with the rent proposed on renewal (timing in Schedule).',
+                'fields' => [
+                    'subject' => 'Lease of {{offices}}, {{building}} ending on {{lease_end}} — renewal',
+                    'body' => "Dear {{contact_person}},\n\nGreetings from {{company_name}}.\n\nThis is to inform you that the lease of {{offices}}, {{building}} (from {{lease_start}} to {{lease_end}}) will complete on {{lease_end}}.\n\nWe value our association and would be happy to renew it. On renewal from {{renewal_date}}, the monthly rent will be Rs. {{new_rent}} + GST, an increase of {{increase_pct}}% over the current rent of Rs. {{current_rent}}. Other terms will remain as per the present agreement unless agreed otherwise.\n\nKindly confirm by {{reply_by}} whether you wish to renew, so that the renewed agreement can be prepared and notarised in time. If you do not wish to continue, please inform us in writing and plan the handover of the premises by {{lease_end}}.\n\n".self::DISCLAIMER."\n\n".self::SIGNATURE,
+                ],
+                'placeholders' => self::leasePh() + ['renewal_date' => 'Day after the lease ends', 'reply_by' => 'Reply by (30 days before the lease ends)'] + $common,
+            ],
             'email_login' => [
                 'label' => 'Login details email',
                 'help' => 'Sent when a login is created or a password is reset.',
@@ -92,6 +110,21 @@ This message contains confidential information and is intended only for the indi
                 ],
                 'placeholders' => [],
             ],
+        ];
+    }
+
+    private static function leasePh(): array
+    {
+        return [
+            'offices' => 'Offices with floor, e.g. Ground Floor Office No. 1',
+            'building' => 'Building name',
+            'current_rent' => 'Rent now (per month)',
+            'new_rent' => 'Rent after the increase',
+            'increase_pct' => 'Increase %',
+            'effective_date' => 'Date the new rent starts',
+            'effective_month' => 'Month the new rent starts, e.g. April 2027',
+            'lease_start' => 'Lease start date',
+            'lease_end' => 'Lease end date',
         ];
     }
 

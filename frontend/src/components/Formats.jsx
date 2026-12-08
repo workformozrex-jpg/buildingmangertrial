@@ -15,7 +15,7 @@ export function renderTemplate(text, vars) {
   }).map(one).join('\n');
 }
 
-/** Settings → Formats: every email, the invoice texts and the rent agreement template. */
+/** Settings → Formats: the invoice texts and the rent agreement template (emails are under Settings → Emails). */
 export default function Formats() {
   const { can } = useAuth();
   const toast = useToast();
@@ -25,7 +25,6 @@ export default function Formats() {
   const fileRef = useRef(null);
 
   if (!data) return <Loading />;
-  const emails = data.templates.filter((t) => t.key.startsWith('email_'));
   const invoice = data.templates.find((t) => t.key === 'invoice');
   const ag = data.agreement;
 
@@ -39,21 +38,7 @@ export default function Formats() {
   return (
     <section className="panel formats">
       <div className="panel-head"><h3>Formats</h3></div>
-      <p className="muted small">The wording of every email the app sends, the texts printed on invoices, and the rent agreement. Company details, bank and stamp come from the company profile.</p>
-
-      <h4>Emails</h4>
-      <div className="fmt-list">
-        {emails.map((t) => (
-          <div key={t.key} className="fmt-item">
-            <div>
-              <strong>{t.label}</strong> {t.customised && <span className="badge small">Edited</span>}
-              <div className="muted small">{t.help}</div>
-              <div className="small fmt-subject">Subject: {renderTemplate(t.values.subject, data.sample)}</div>
-            </div>
-            <button className="btn small" onClick={() => setOpen(t)}>{can.admin ? 'View / edit' : 'View'}</button>
-          </div>
-        ))}
-      </div>
+      <p className="muted small">The texts printed on invoices and the rent agreement. Company details, bank and stamp come from the company profile. Email wording and timing are under the <strong>Emails</strong> tab.</p>
 
       <h4>Invoice</h4>
       <div className="fmt-list">
@@ -109,7 +94,7 @@ export default function Formats() {
   );
 }
 
-function FormatEditor({ t, sample, canEdit, onClose, onSaved, onReset }) {
+export function FormatEditor({ t, sample, canEdit, onClose, onSaved, onReset }) {
   const toast = useToast();
   const [v, setV] = useState({ ...t.values });
   const [busy, setBusy] = useState(false);

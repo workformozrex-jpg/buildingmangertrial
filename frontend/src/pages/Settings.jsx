@@ -3,26 +3,41 @@ import { Link } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import LoginForm, { PasswordShown, ROLE_INFO, roleLabel } from '../components/LoginForm';
-import { Badge, Confirm, FormModal, Loading, Modal, PageHead, useLoad, useToast } from '../components/ui';
+import { Badge, Confirm, FormModal, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { fmtDate } from '../utils';
 import ChangePassword from './ChangePassword';
 import CompanyProfile from '../components/CompanyProfile';
 import Formats from '../components/Formats';
+import EmailSettings from '../components/EmailSettings';
 
 export default function Settings() {
   const { can } = useAuth();
   const [changingPw, setChangingPw] = useState(false);
+  const staffMoney = can.admin || can.money;
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab')) || 'general');
 
   return (
     <>
       <PageHead title="Settings">
         <button className="btn" onClick={() => setChangingPw(true)}>Change my password</button>
       </PageHead>
-      {can.admin && <CompanyProfile />}
-      {(can.admin || can.money) && <Formats />}
-      {can.admin && <Logins />}
-      {can.admin && <Tags />}
-      {!can.admin && <p className="muted">Only admins can manage logins and expense tags.</p>}
+      {staffMoney && (
+        <Tabs value={tab} onChange={setTab} tabs={[
+          { value: 'general', label: 'General' },
+          { value: 'emails', label: 'Emails' },
+          { value: 'formats', label: 'Invoice & agreement formats' },
+        ]} />
+      )}
+      {tab === 'general' && (
+        <>
+          {can.admin && <CompanyProfile />}
+          {can.admin && <Logins />}
+          {can.admin && <Tags />}
+          {!can.admin && <p className="muted">Only admins can manage logins and expense tags.</p>}
+        </>
+      )}
+      {tab === 'emails' && staffMoney && <EmailSettings />}
+      {tab === 'formats' && staffMoney && <Formats />}
       {changingPw && (
         <Modal title="Change my password" onClose={() => setChangingPw(false)}>
           <ChangePassword />

@@ -8,6 +8,7 @@ import TenantForm from '../components/TenantForm';
 import LoginForm from '../components/LoginForm';
 import MoveTenant from '../components/MoveTenant';
 import { PartPayModal, PaymentsList } from '../components/PartPay';
+import { EmailLog, NoticeModal } from '../components/EmailSettings';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label, opts, PAYMENT_MODES } from '../utils';
 
@@ -97,6 +98,7 @@ export default function TenantDetail() {
         { value: 'documents', label: t.agreement_uploaded ? 'Lease documents' : 'Lease documents ⚠', count: t.documents.length },
         { value: 'lease', label: 'Lease terms' },
         { value: 'access', label: 'Portal login', count: (t.logins || []).length },
+        ...(can.money ? [{ value: 'emails', label: 'Emails' }] : []),
       ]} />
 
       <div className="tab-body">
@@ -106,6 +108,7 @@ export default function TenantDetail() {
         {tab === 'documents' && <DocumentsPanel ownerType="tenant" ownerId={t.id} documents={t.documents} docTypes={LEASE_DOC_TYPES} onChanged={reload} />}
         {tab === 'lease' && <LeaseTerms tenant={t} />}
         {tab === 'access' && <PortalAccess tenant={t} reload={reload} />}
+        {tab === 'emails' && <TenantEmails tenant={t} reload={reload} />}
       </div>
 
       {editing && <TenantForm buildingId={t.building_id} tenant={t} onClose={() => setEditing(false)} onSaved={reload} />}
@@ -385,6 +388,39 @@ function PortalAccess({ tenant, reload }) {
         <button className="btn primary" onClick={() => setEditing({ role: 'tenant', tenant_id: tenant.id, name: tenant.contact_person, email: tenant.email })}>+ Give portal access</button>
       ) : <p className="muted small">Ask an admin to create or change portal logins.</p>}
       {editing && <LoginForm initial={editing} onClose={() => setEditing(null)} onSaved={reload} />}
+    </>
+  );
+}
+
+/** Send any email to this tenant again, or the rent increase / renewal notice now. */
+function TenantEmails({ tenant, reload }) {
+  const toast = useToast();
+  const [notice, setNotice] = useState(null);
+  const [key, setKey] = useState(0);
+  const lease = tenant.lease;
+  const live = tenant.invoices.filter((i) => i.status !== 'cancelled' && i.status !== 'draft');
+  const latestIssue = live.map((i) => i.issue_date).sort().at(-1);
+  const latest = live.filter((i) => i.issue_date === latestIssue);
+  const open = live.filter((i) => Number(i.balance) > 0).sort((a, b) => (a.due_date < b.due_date ? -1 : 1));
+  async function act(fn) {
+    try { const { data } = await fn(); toast(data.message, data.sent === false ? 'bad' : 'ok'); setKey((k) => k + 1); reload(); } catch (e) { toast(errorMessage(e), 'bad'); }
+  }
+  return (
+    <>
+      <div className="email-actions">
+        <button className="btn" disabled={!latest.length || !tenant.email} onClick={() => act(() => api.post(`/invoices/${latest[0].id}/send`))}>
+          Email latest invoice again{latest[0] ? ` (${latest[0].invoice_no})` : ''}
+        </button>
+        <button className="btn" disabled={!open.length || !tenant.email} onClick={() => act(() => api.post(`/invoices/${open[0].id}/remind`))}>
+          Send rent reminder{open[0] ? ` (${open[0].invoice_no})` : ''}
+        </button>
+        <button className="btn" disabled={!lease || !tenant.email} onClick={() => setNotice('rent_increase')}>Rent increase intimation…</button>
+        <button className="btn" disabled={!lease || !tenant.email} onClick={() => setNotice('lease_expiry')}>Lease renewal notice…</button>
+      </div>
+      {!tenant.email && <p className="small bad">Add the tenant's email address to send emails.</p>}
+      <p className="small muted">Each invoice row under Rent records also has <strong>Email again</strong>. Timings of the automatic emails are in Settings → Emails.</p>
+      <EmailLog key={key} tenantId={tenant.id} title="Emails sent to this tenant" />
+      {notice && <NoticeModal tenantId={tenant.id} kind={notice} onClose={() => setNotice(null)} onSent={() => setKey((k) => k + 1)} />}
     </>
   );
 }

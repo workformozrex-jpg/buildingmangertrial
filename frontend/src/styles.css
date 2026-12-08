@@ -362,3 +362,5 @@ textarea { width: 100%; resize: vertical; }
 .fmt-mail-body { padding: 10px 12px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; max-height: 460px; overflow: auto; }
 .ph-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .ph-list .chip { font-family: ui-monospace, monospace; font-size: 12px; }
+.fmt-when { margin-top: 3px; color: var(--accent); }
+.email-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }

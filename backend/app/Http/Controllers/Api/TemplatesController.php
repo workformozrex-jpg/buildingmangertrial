@@ -39,6 +39,10 @@ class TemplatesController extends ApiController
                 'invoice_no' => 'Inv/26-27/12/061', 'due_date' => '07-12-2026', 'balance' => '6,01,800', 'days_overdue' => '7', 'building' => 'A 22',
                 'name' => 'Mr. Sharma', 'access' => 'Tenant', 'login_url' => rtrim(env('FRONTEND_URL', config('app.url')), '/').'/login',
                 'email' => 'accounts@tenant.example', 'password' => 'Xy7-kQ2m', 'for_tenant' => ' for Ileads Auxiliary Services Private Limited',
+                'offices' => 'Ground Floor Office No. 1', 'current_rent' => '5,10,000', 'new_rent' => '5,35,500', 'increase_pct' => '5',
+                'effective_date' => now()->addMonths(2)->startOfMonth()->format('d.m.Y'), 'effective_month' => now()->addMonths(2)->format('F Y'),
+                'lease_start' => now()->subMonths(10)->startOfMonth()->format('d.m.Y'), 'lease_end' => now()->addMonths(2)->startOfMonth()->subDay()->format('d.m.Y'),
+                'renewal_date' => now()->addMonths(2)->startOfMonth()->format('d.m.Y'), 'reply_by' => now()->addMonth()->startOfMonth()->format('d.m.Y'),
             ],
             'agreement' => [
                 'custom' => $disk->exists(AgreementService::CUSTOM_PATH),

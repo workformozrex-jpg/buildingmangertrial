@@ -69,6 +69,9 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
                         <button className="btn small ghost" onClick={() => act(() => api.post(`/invoices/${inv.id}/remind`), 'Reminder sent.')}>Remind</button>
                       </>
                     )}
+                    {can.money && ['sent', 'partly_paid', 'overdue', 'paid'].includes(inv.status) && (
+                      <button className="btn small ghost" title="Email this invoice to the tenant again" onClick={() => act(() => api.post(`/invoices/${inv.id}/send`), 'Invoice emailed again.')}>Email again</button>
+                    )}
                     {can.correct && !['cancelled', 'paid'].includes(inv.status) && Number(inv.amount_paid) === 0 && (
                       <button className="btn small ghost danger-text" onClick={() => setCancelling(inv)}>Cancel</button>
                     )}
