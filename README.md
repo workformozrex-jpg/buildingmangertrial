@@ -112,7 +112,7 @@ WEBSITE_STATUSES=available                    # add ,in_process to also list "Av
 
 ### Automatic invoices and reminders
 
-Two scheduled jobs run every day (see `routes/console.php`):
+Three scheduled jobs run every day (see `routes/console.php`; times and days are changed in Settings → Emails):
 
 | Time  | Command                     | What it does |
 |-------|-----------------------------|--------------|
