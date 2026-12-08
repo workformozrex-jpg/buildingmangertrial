@@ -18,6 +18,72 @@ class AgreementService
 
     public const DOC_TYPE = 'notarised_agreement';
 
+    public const CUSTOM_PATH = 'templates/rent_agreement.docx'; // uploaded in Settings → Formats (local disk)
+
+    /** Placeholders the template can use, with what they print. */
+    public const PLACEHOLDERS = [
+        'AGR_PLACE' => 'Place of execution (company profile), e.g. NOIDA',
+        'AGR_DAY' => 'Day of the agreement date, e.g. 1st (lease start)',
+        'AGR_MONTH' => 'Month, e.g. December',
+        'AGR_YEAR' => 'Year, e.g. 2026',
+        'LESSOR_NAME' => 'Company name in capitals',
+        'LESSOR_NAME_TITLE' => 'Company name as written in the profile',
+        'LESSOR_ADDRESS' => 'Company registered office',
+        'LESSOR_SIGNATORIES' => 'Company’s authorised signatories',
+        'TENANT_NAME' => 'Tenant name',
+        'TENANT_PAN' => 'Tenant PAN',
+        'TENANT_GSTIN' => 'Tenant GSTIN',
+        'TENANT_ADDRESS' => 'Tenant registered / billing address',
+        'TENANT_SIGNATORY' => 'Tenant’s signatory (main contact person)',
+        'HEAD_LEASE_DATE' => 'Date of the building’s lease with its owner',
+        'OWNER_NAME' => 'Building owner',
+        'AUTHORITY_DATE' => 'Noida Authority permission date',
+        'PREMISES' => 'Offices with floor, and the building address',
+        'RENT' => 'Monthly rent in figures, e.g. 5,10,000',
+        'RENT_WORDS' => 'Monthly rent in words, e.g. Five Lakh Ten Thousand',
+        'CAM_TEXT' => 'Maintenance charge, e.g. Rs. 9,600/- per month, or nil',
+        'DUE_DAY' => 'Rent due day, e.g. 7th',
+        'DEPOSIT' => 'Security deposit in figures',
+        'DEPOSIT_WORDS' => 'Security deposit in words',
+        'DEP_MONTHS' => 'Deposit as months of rent, e.g. 3',
+        'DEP_MONTHS_WORDS' => 'Same in words, e.g. three',
+        'TOKEN' => 'Token amount (first deposit instalment)',
+        'DEP_BALANCE' => 'Deposit balance after the token',
+        'TERM_TEXT' => 'Lease term, e.g. 11 (Eleven)',
+        'TERM_TEXT_L' => 'Lease term, e.g. 11 (eleven)',
+        'PERIOD' => 'Lease period, e.g. 01.12.2026 to 31.10.2027',
+        'LOCKIN_TEXT' => 'Lock-in, e.g. 11 (Eleven)',
+        'LOCKIN_TEXT_L' => 'Lock-in, e.g. 11 (eleven)',
+        'NOTICE_TEXT' => 'Notice, e.g. 1 (one) month’s',
+        'ESC' => 'Escalation %, e.g. 5',
+        'ESC_WORDS' => 'Escalation in words, e.g. five',
+        'ELEC_RATE' => 'Electricity rate per unit',
+        'MIN_ELEC' => 'Minimum monthly electricity charge',
+        'POSSESSION' => 'Possession date (lease start)',
+        'HOLDOVER' => 'Holding-over charge per day, e.g. Rs. 3,000/- (Rupees Three Thousand only)',
+    ];
+
+    public static function templatePath(): string
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+
+        return $disk->exists(self::CUSTOM_PATH) ? $disk->path(self::CUSTOM_PATH) : resource_path('templates/rent_agreement.docx');
+    }
+
+    /** Placeholders found in a .docx (Word may split them across runs, so tags are ignored). */
+    public static function placeholdersIn(string $path): array
+    {
+        $zip = new \ZipArchive();
+        abort_unless($zip->open($path) === true, 422, 'This is not a Word .docx file.');
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+        abort_unless($xml !== false, 422, 'This is not a Word .docx file.');
+        $text = preg_replace('/<[^>]+>/', '', $xml);
+        preg_match_all('/\$\{([A-Z_]+)\}/', $text, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
     /** @return array<string,string> placeholder => text */
     public function values(Tenant $tenant): array
     {
@@ -91,7 +157,7 @@ class AgreementService
     /** Path of a filled .docx in a temp file. */
     public function make(Tenant $tenant): string
     {
-        $tpl = new TemplateProcessor(resource_path('templates/rent_agreement.docx'));
+        $tpl = new TemplateProcessor(self::templatePath());
         foreach ($this->values($tenant) as $k => $v) {
             $tpl->setValue($k, $v); // escapes &, <, > for Word
         }

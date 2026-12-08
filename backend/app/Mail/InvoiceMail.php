@@ -4,7 +4,8 @@ namespace App\Mail;
 
 use App\Models\Invoice;
 use App\Services\InvoiceService;
-use App\Support\Company;
+use App\Support\Money;
+use App\Support\Templates;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Attachment;
 use Illuminate\Mail\Mailable;
@@ -53,17 +54,30 @@ class InvoiceMail extends Mailable
         return $b && $a->format('Y-m') !== $b->format('Y-m') ? $a->format('F Y').' to '.$b->format('F Y') : $a->format('F Y');
     }
 
+    /** Values for the {{placeholders}} of the invoice email format (Settings → Formats). */
+    public function vars(): array
+    {
+        $t = $this->invoices[0]->tenant;
+
+        return Templates::commonVars() + [
+            'what' => $this->what(),
+            'invoice_list' => collect($this->invoices)->map(fn (Invoice $i) => $i->invoice_no.' — '.(['rent' => 'Rent', 'electricity' => 'Electricity'][$i->kind] ?? 'Invoice')
+                .', '.$i->building->name.' — Rs. '.Money::whole($i->total).' — due '.$i->due_date?->format('d-m-Y'))->implode("\n"),
+            'total' => Money::whole(collect($this->invoices)->sum('total')),
+            'tenant_name' => $t->name,
+            'contact_person' => $t->contact_person,
+        ];
+    }
+
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->what());
+        return new Envelope(subject: Templates::render(Templates::get('email_invoice')['subject'], $this->vars()));
     }
 
     public function content(): Content
     {
-        return new Content(view: 'emails.invoice', with: [
-            'what' => $this->what(),
-            'company' => Company::profile(),
-            'invoices' => $this->invoices,
+        return new Content(view: 'emails.template', with: [
+            'html' => Templates::toHtml(Templates::render(Templates::get('email_invoice')['body'], $this->vars())),
         ]);
     }
 

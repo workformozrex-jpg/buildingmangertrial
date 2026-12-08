@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\OfficeController;
 use App\Http\Controllers\Api\OfficePhotoController;
 use App\Http\Controllers\Api\PartnerController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\TemplatesController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
@@ -67,6 +68,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tenants/{tenant}/agreement', [TenantController::class, 'agreement']);
         Route::get('/settings/company', [SettingsController::class, 'company']);
         Route::get('/settings/company/signature', [SettingsController::class, 'signature']);
+        Route::get('/settings/templates', [TemplatesController::class, 'index']);
+        Route::get('/settings/invoice-preview', [TemplatesController::class, 'invoicePreview']);
+        Route::get('/settings/agreement-template', [TemplatesController::class, 'agreementTemplate']);
         Route::get('/companies', [CompanyController::class, 'index']);
         Route::get('/companies/{company}', [CompanyController::class, 'show']);
         Route::get('/invoices', [InvoiceController::class, 'index']);
@@ -172,6 +176,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/settings/company', [SettingsController::class, 'updateCompany']);
         Route::post('/settings/company/signature', [SettingsController::class, 'uploadSignature']);
         Route::delete('/settings/company/signature', [SettingsController::class, 'deleteSignature']);
+
+        // Formats: email texts, invoice texts, rent agreement template
+        Route::put('/settings/templates/{key}', [TemplatesController::class, 'update']);
+        Route::delete('/settings/templates/{key}', [TemplatesController::class, 'reset']);
+        Route::post('/settings/agreement-template', [TemplatesController::class, 'uploadAgreementTemplate']);
+        Route::delete('/settings/agreement-template', [TemplatesController::class, 'resetAgreementTemplate']);
 
         // Partners, their shares and the company bank accounts of each building
         Route::post('/partners', [PartnerController::class, 'store']);

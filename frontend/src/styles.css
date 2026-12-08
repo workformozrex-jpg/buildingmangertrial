@@ -349,3 +349,16 @@ textarea { width: 100%; resize: vertical; }
 .sig-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sig-row > div:first-child { flex: 1; min-width: 200px; }
 .sig-preview { max-height: 64px; max-width: 180px; border: 1px solid var(--line); border-radius: 6px; padding: 4px; background: #fff; }
+.formats h4 { margin: 16px 0 6px; font-size: 14px; }
+.fmt-list { display: grid; gap: 8px; }
+.fmt-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.fmt-item > div:first-child { flex: 1; min-width: 240px; }
+.fmt-subject { margin-top: 3px; color: #444; }
+.fmt-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .fmt-edit { grid-template-columns: 1fr; } }
+.fmt-edit textarea { font-family: inherit; }
+.fmt-mail { border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-top: 4px; }
+.fmt-mail-sub { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.fmt-mail-body { padding: 10px 12px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; max-height: 460px; overflow: auto; }
+.ph-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-list .chip { font-family: ui-monospace, monospace; font-size: 12px; }

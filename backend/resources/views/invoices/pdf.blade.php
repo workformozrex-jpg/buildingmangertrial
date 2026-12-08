@@ -7,7 +7,7 @@
     $half = fn ($r) => rtrim(rtrim(number_format($r / 2, 2), '0'), '.');
     $state = fn ($gstin) => $gstin ? substr($gstin, 0, 2) : null;
     $tenantState = $state($t->gstin);
-    $kindTitle = ['electricity' => 'Tax Invoice (Electricity)'][$inv->kind ?? 'rent'] ?? 'Tax Invoice';
+    $kindTitle = ($inv->kind ?? 'rent') === 'electricity' ? $tpl['electricity_title'] : $tpl['title'];
 @endphp
 <!DOCTYPE html>
 <html>
@@ -168,7 +168,8 @@
         <td class="p" style="width:52%">
             @if($c['pan'])<div>Company’s PAN &nbsp;&nbsp;: <span class="bold">{{ $c['pan'] }}</span></div>@endif
             <div style="margin-top:6px;text-decoration:underline">Declaration</div>
-            <div>We declare that this invoice shows the actual price of the services described and that all particulars are true and correct.</div>
+            <div>{!! nl2br(e($tpl['declaration'])) !!}</div>
+            @if(trim($tpl['terms'] ?? ''))<div style="margin-top:6px">{!! nl2br(e($tpl['terms'])) !!}</div>@endif
             @if($inv->notes)<div style="margin-top:6px">{{ $inv->notes }}</div>@endif
         </td>
         <td class="p">
@@ -190,6 +191,6 @@
         </td>
     </tr>
 </table>
-<div class="c" style="margin-top:4px">This is a Computer Generated Invoice</div>
+<div class="c" style="margin-top:4px">{{ $tpl['footer'] }}</div>
 </body>
 </html>

@@ -7,6 +7,7 @@ import { Badge, Confirm, FormModal, Loading, Modal, PageHead, useLoad, useToast 
 import { fmtDate } from '../utils';
 import ChangePassword from './ChangePassword';
 import CompanyProfile from '../components/CompanyProfile';
+import Formats from '../components/Formats';
 
 export default function Settings() {
   const { can } = useAuth();
@@ -18,6 +19,7 @@ export default function Settings() {
         <button className="btn" onClick={() => setChangingPw(true)}>Change my password</button>
       </PageHead>
       {can.admin && <CompanyProfile />}
+      {(can.admin || can.money) && <Formats />}
       {can.admin && <Logins />}
       {can.admin && <Tags />}
       {!can.admin && <p className="muted">Only admins can manage logins and expense tags.</p>}

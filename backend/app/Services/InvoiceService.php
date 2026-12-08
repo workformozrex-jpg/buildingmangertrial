@@ -364,6 +364,7 @@ class InvoiceService
             'invoice' => $invoice,
             'intra' => $intra,
             'company' => $company,
+            'tpl' => \App\Support\Templates::get('invoice'),
             'signature' => $sig,
             'logo' => $logo,
             'summary' => $summary,
