@@ -15,7 +15,7 @@ const SPACE_TYPES = [
 export const buildingFields = [
   { section: 'Building' },
   { name: 'name', label: 'Building name', required: true, half: true },
-  { name: 'code', label: 'Short code', required: true, half: true, help: 'Used in invoice numbers, e.g. SKY' },
+  { name: 'code', label: 'Short code', required: true, half: true, help: 'Short name for the building, e.g. A22' },
   { name: 'address', label: 'Address', required: true },
   { name: 'city', label: 'City', required: true, third: true },
   { name: 'state', label: 'State', required: true, third: true },
@@ -24,17 +24,22 @@ export const buildingFields = [
   { name: 'total_area', label: 'Total area (sq ft)', type: 'number', half: true },
   { name: 'status', label: 'Status', type: 'select', required: true, options: opts(['active', 'inactive']), half: true },
   { section: 'Invoicing' },
-  { name: 'owner_name', label: 'Owner / legal entity (printed on invoices)', required: true },
+  { name: 'owner_name', label: 'Lessor (who rents it out — usually your company)', required: true, help: 'Invoices print the company profile from Settings.' },
   { name: 'gstin', label: 'GSTIN', half: true },
   { name: 'invoice_day', label: 'Invoice generation day (1–28)', type: 'number', required: true, half: true, min: 1, max: 28 },
   { name: 'bank_details', label: 'Bank / UPI details (printed on invoices)', type: 'textarea', rows: 3 },
   { name: 'auto_send_invoices', type: 'checkbox', label: 'Email invoices to tenants automatically', checkLabel: 'Email invoices to tenants automatically (off = keep as draft for approval)' },
   { name: 'electricity_rate', label: 'Electricity rate (₹ / unit)', type: 'number', required: true, half: true },
-  { name: 'bill_electricity_with_rent', type: 'checkbox', checkLabel: 'Add unpaid electricity bills to the monthly rent invoice' },
+  { name: 'electricity_gst_rate', label: 'GST on electricity (%)', type: 'number', half: true },
+  { name: 'bill_electricity_with_rent', type: 'checkbox', checkLabel: 'Raise the electricity invoice (separate tax invoice) in the monthly invoice run' },
+  { section: 'Head lease (printed in rent agreements)' },
+  { name: 'head_owner_name', label: 'Building owner (M/s …)', half: true },
+  { name: 'head_lease_date', label: 'Lease with owner dated', type: 'date', half: true },
+  { name: 'authority_permission_date', label: 'Noida Authority permission dated', type: 'date', half: true },
 ];
 
 export const buildingDefaults = {
-  status: 'active', total_floors: 1, invoice_day: 1, electricity_rate: 10, auto_send_invoices: true, bill_electricity_with_rent: true,
+  status: 'active', total_floors: 1, invoice_day: 1, electricity_rate: 10, electricity_gst_rate: 18, auto_send_invoices: true, bill_electricity_with_rent: true,
 };
 
 export const officeFields = [
@@ -85,6 +90,7 @@ export function tenantFields(offices, isEdit, companies = []) {
     { name: 'lease.end_date', label: 'Lease end', type: 'date', required: true, half: true },
     { name: 'lease.monthly_rent', label: 'Monthly rent (₹)', type: 'money', required: true, half: true },
     { name: 'lease.cam_charge', label: 'CAM charge (₹ / month)', type: 'money', half: true },
+    { name: 'lease.min_electricity_charge', label: 'Minimum electricity charge (₹ / month)', type: 'money', half: true, help: 'Electricity bills are never below this. Printed in the rent agreement.' },
     { name: 'lease.gst_rate', label: 'GST on rent (%)', type: 'number', required: true, third: true },
     { name: 'lease.rent_due_day', label: 'Rent due day (1–28)', type: 'number', required: true, third: true, min: 1, max: 28 },
     { name: 'lease.invoice_day', label: 'Invoice day (blank = building)', type: 'number', third: true, min: 1, max: 28 },

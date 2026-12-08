@@ -34,6 +34,36 @@ class Money
         return $out . ' Only';
     }
 
+    /** 601800 → "INR Six Lakh One Thousand Eight Hundred Only" (as on the company's invoices). */
+    public static function inrWords(float $amount): string
+    {
+        $rupees = (int) floor(round($amount, 2));
+        $paise = (int) round((round($amount, 2) - $rupees) * 100);
+
+        return 'INR '.self::plainWords($rupees).($paise > 0 ? ' and '.self::toWords($paise).' Paise' : '').' Only';
+    }
+
+    /** 510000 → "Five Lakh Ten Thousand" (no "Rupees" / "Only"). */
+    public static function plainWords(int $n): string
+    {
+        return $n === 0 ? 'Zero' : self::toWords($n);
+    }
+
+    /** 510000 → "5,10,000" (whole rupees, Indian grouping). */
+    public static function whole(float|int|string|null $amount): string
+    {
+        return preg_replace('/\.00$/', '', self::inr((float) round((float) $amount), false));
+    }
+
+    /** 1 → "1st", 22 → "22nd". */
+    public static function ordinal(int $n): string
+    {
+        $s = ['th', 'st', 'nd', 'rd'];
+        $v = $n % 100;
+
+        return $n.($s[($v - 20) % 10] ?? $s[$v] ?? $s[0]);
+    }
+
     private static function toWords(int $n): string
     {
         $ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',

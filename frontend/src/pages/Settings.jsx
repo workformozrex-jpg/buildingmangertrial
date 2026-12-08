@@ -6,6 +6,7 @@ import LoginForm, { PasswordShown, ROLE_INFO, roleLabel } from '../components/Lo
 import { Badge, Confirm, FormModal, Loading, Modal, PageHead, useLoad, useToast } from '../components/ui';
 import { fmtDate } from '../utils';
 import ChangePassword from './ChangePassword';
+import CompanyProfile from '../components/CompanyProfile';
 
 export default function Settings() {
   const { can } = useAuth();
@@ -16,6 +17,7 @@ export default function Settings() {
       <PageHead title="Settings">
         <button className="btn" onClick={() => setChangingPw(true)}>Change my password</button>
       </PageHead>
+      {can.admin && <CompanyProfile />}
       {can.admin && <Logins />}
       {can.admin && <Tags />}
       {!can.admin && <p className="muted">Only admins can manage logins and expense tags.</p>}

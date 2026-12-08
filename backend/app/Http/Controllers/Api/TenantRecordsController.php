@@ -175,8 +175,8 @@ class TenantRecordsController extends ApiController
         $data['fixed_charges'] = $data['fixed_charges'] ?? 0;
         $data['units'] = max($data['curr_reading'] - $data['prev_reading'], 0);
         if (empty($data['amount'])) {
-            // Bills are in whole rupees.
-            $data['amount'] = (int) round($data['units'] * $data['rate'] + $data['fixed_charges']);
+            // Bills are in whole rupees, and never below the lease's minimum monthly electricity charge.
+            $data['amount'] = (int) max(round($data['units'] * $data['rate'] + $data['fixed_charges']), (float) ($tenant->lease->min_electricity_charge ?? 0));
         }
 
         return $data;

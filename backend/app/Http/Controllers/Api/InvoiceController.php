@@ -73,6 +73,17 @@ class InvoiceController extends ApiController
         return ['sent' => $ok, 'invoice' => $invoice->fresh(), 'message' => $ok ? 'Invoice emailed to tenant.' : 'Invoice marked sent, but the email failed. Check mail settings.'];
     }
 
+    /** Raise the electricity tax invoice now for all electricity bills still due (instead of waiting for the monthly run). */
+    public function electricity(Request $request, \App\Models\Tenant $tenant)
+    {
+        $this->ensureBuilding($request, $tenant->building_id);
+        $invoice = $this->service->createElectricityInvoice($tenant);
+        abort_unless($invoice, 422, 'No electricity bill is due to invoice.');
+        $sent = $request->boolean('send') ? $this->service->send($invoice) : null;
+
+        return response()->json(['invoice' => $invoice->fresh(), 'sent' => $sent], 201);
+    }
+
     public function cancel(Request $request, Invoice $invoice)
     {
         $this->ensureBuilding($request, $invoice->building_id);

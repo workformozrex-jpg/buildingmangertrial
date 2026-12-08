@@ -15,7 +15,7 @@ WORKDIR /var/www/api
 
 # 1. Fresh Laravel 11 + API tokens (Sanctum) + PDF library
 RUN composer create-project laravel/laravel . "^11.0" --prefer-dist --no-interaction --no-scripts \
-    && composer require laravel/sanctum:^4.0 barryvdh/laravel-dompdf --no-interaction --no-scripts \
+    && composer require laravel/sanctum:^4.0 barryvdh/laravel-dompdf phpoffice/phpword --no-interaction --no-scripts \
     && php artisan vendor:publish --tag=sanctum-migrations --no-interaction \
     && rm -f .env database/database.sqlite
 

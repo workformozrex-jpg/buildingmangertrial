@@ -15,6 +15,12 @@ class Tenant extends BaseModel
 
     protected $casts = ['is_interstate' => 'boolean', 'contacts' => 'array'];
 
+    /** A notarised / signed rent agreement has been uploaded to the tenant's documents. */
+    public function hasSignedAgreement(): bool
+    {
+        return $this->documents()->whereIn('doc_type', ['notarised_agreement', 'lease_agreement'])->exists();
+    }
+
     /** Emails of extra contact persons who should get a copy of invoices and reminders. */
     public function ccEmails(): array
     {
@@ -107,6 +113,7 @@ class Tenant extends BaseModel
         ]);
 
         $row = $this->toArray();
+        $row['agreement_uploaded'] = $this->hasSignedAgreement();
         $row['next_due'] = $this->nextRentDue();
         $row['current_rent'] = $this->lease ? $this->lease->currentRent() : null;
         $row['outstanding'] = (float) $this->invoices->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');

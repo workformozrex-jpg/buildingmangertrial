@@ -57,7 +57,10 @@ class DashboardController extends ApiController
             'maintenance_month' => (float) Expense::whereIn('building_id', $ids)->whereBetween('expense_date', [$monthStart, $monthEnd])->sum('amount'),
             'deposits_held' => (float) SecurityDeposit::whereIn('status', ['held', 'partly_refunded'])
                 ->whereHas('tenant', fn ($q) => $q->whereIn('building_id', $ids))
-                ->get()->sum(fn ($d) => (float) $d->amount - (float) $d->refund_amount),
+                ->get()->sum(fn ($d) => (float) $d->amount_received - (float) $d->refund_amount),
+            // Tenants whose signed / notarised rent agreement is not uploaded yet
+            'agreements_pending' => \App\Models\Tenant::whereIn('building_id', $ids)->where('status', '!=', 'vacated')
+                ->whereDoesntHave('documents', fn ($q) => $q->whereIn('doc_type', ['notarised_agreement', 'lease_agreement']))->count(),
         ];
 
         return [

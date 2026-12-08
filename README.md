@@ -28,7 +28,7 @@ building-manager/
 
 ## 1. Requirements
 
-- PHP 8.2+ with `pdo_mysql`, `mbstring`, `gd` (for PDF), `fileinfo`
+- PHP 8.2+ with `pdo_mysql`, `mbstring`, `gd` (for PDF), `zip` (for the Word rent agreement), `fileinfo`
 - Composer 2
 - MySQL 8 (or MariaDB 10.6+)
 - Node.js 18+ and npm
@@ -42,7 +42,7 @@ cd bm-api
 
 # 2. Add API token auth (Sanctum) and the PDF library
 php artisan install:api          # answer "no" if it asks to run migrations now
-composer require barryvdh/laravel-dompdf
+composer require barryvdh/laravel-dompdf phpoffice/phpword
 
 # 3. Copy this project's backend files over it (overwrite when asked)
 cp -r ../building-manager/backend/* .
@@ -201,6 +201,11 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Tenants** | Profile + lease (dates, rent, CAM, GST, due day, invoice day, grace days, escalation, TDS, lock-in, notice). Rent records ledger with payments, electricity bills (readings × rate), security deposit with deductions and refund, lease document uploads, next rent date with reminder button. |
 | **Invoices** | Auto-generated monthly, numbered `CODE/2026-27/0001` (restarts every April). GST split CGST/SGST or IGST. PDF with amount in words and bank details. Draft → Sent → Partly paid / Paid / Overdue → Cancelled. Record payments (with TDS), one-off invoices, reminders. |
 | **Maintenance** | Bills with multiple tags, vendor (who did the work), office, GST, bills uploaded. Pay a bill in full or in **parts** — each payment says who paid it: a building bank account, or a partner from their own pocket (it goes on that partner's ledger). Status Unpaid / Partly paid / Paid, with the amount still due. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
+| **Company profile** | Settings → **Company profile**: legal name, registered office, GSTIN, state code, PAN, CIN, UDYAM, bank details, stamp/signature image, invoice prefix and the last invoice number used this financial year, who signs the invoice email, and the authorised signatories for rent agreements. |
+| **Invoice format** | Tax invoice in the company's format (as in Tally): company and buyer blocks, invoice no. and date, particulars (e.g. “Rent A 22 / Ground Floor Office No. 1 / Rent for the Period / From 01.12.2026 To 31.12.2026”), HSN/SAC, CGST + SGST (or IGST) lines, amount in words, HSN-wise tax summary, tax in words, PAN, declaration, bank details, stamp and “Authorised Signatory”. One number series for all buildings: **Inv/26-27/12/061** (financial year / month / running number, restarting every April). |
+| **Electricity invoice** | Electricity is billed on its **own tax invoice** with GST (default 18%, set per building), raised in the monthly run together with the rent invoice — or any time with **Raise electricity invoice now** on the tenant's Electricity tab. Bills are never below the lease's minimum monthly electricity charge. |
+| **Invoice email** | One email per tenant with all invoices issued together, in the company's wording: subject “Rent Invoice for December 2026 & Electricity Invoice for November 2026”, payment / screenshot / TDS-certificate request, disclaimer and signature (“Warm Regards, Mahak (Account Department) CORPORATE CANVAS PRIVATE LIMITED”), each invoice attached as a PDF. |
+| **Rent agreement** | **Rent agreement (Word)** on the tenant page downloads the company's agreement (`backend/resources/templates/rent_agreement.docx`) filled with the tenant, offices, rent and words, deposit and token, lease period, lock-in, notice, escalation, electricity rate and minimum, head-lease details of the building and the company's signatories. Anything not entered yet is left as a blank line. Print, sign, notarise, and upload the scan as **Signed / notarised rent agreement**. Tenants without it are marked **Agreement pending** (tenant list filter, tenant page, dashboard). To change the wording, edit the .docx and keep the `${PLACEHOLDERS}`. |
 | **Tenant contacts** | A main contact (invoices go to their email) plus any number of other contact persons (**+ Add contact person**: name, designation, phone, email). Tick **Copy on invoices** to send them a copy of invoices and reminders. |
 | **Part payments** | Rent invoices, electricity bills, maintenance bills and security deposits can all be paid in parts — two, three or more times — each with its date, mode and reference (rent, electricity and bills also record which bank account or partner got or paid the money). Statuses: Unpaid / Partly paid / Paid, with what is still due. Electricity still due goes on the next rent invoice. |
 | **Amounts** | Every money field takes whole rupees only, never negative (no paise, no minus sign), checked in the form and again on the server. Partner adjustments choose a direction instead of a minus sign. |
@@ -268,6 +273,9 @@ PUT    /buildings/{id}/partners   (partners: [{partner_id, share_pct}], total 10
 GET    /buildings/{id}/money-sources   POST /buildings/{id}/bank-accounts   PUT|DELETE /bank-accounts/{id}
 GET    /buildings/{id}/ledger?from=&to=   POST /buildings/{id}/partner-entries (paid_in|payout|adjustment)   DELETE /partner-entries/{id}
 GET    /buildings/{id}/profit-preview?from=&to=   POST /buildings/{id}/profit-runs   DELETE /profit-runs/{id}
+GET    /settings/company   PUT /settings/company   POST|DELETE /settings/company/signature
+GET    /tenants/{id}/agreement             (filled rent agreement, .docx)
+POST   /tenants/{id}/electricity-invoice   (raise the electricity invoice now; send=true to email it)
 POST   /electricity-bills/{id}/payments   DELETE /electricity-payments/{id}
 POST   /tenants/{id}/deposit/receipts      DELETE /deposit-receipts/{id}
 POST   /expenses/{id}/payments (amount, paid_on, mode, bank_account_id | partner_id)   DELETE /expense-payments/{id}

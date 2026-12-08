@@ -8,6 +8,7 @@ import { TenantList } from './BuildingDetail';
 export default function Tenants() {
   const { can } = useAuth();
   const [filters, setFilters] = useState({ building_id: '', status: 'active', search: '' });
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickBuilding, setPickBuilding] = useState('');
   const { data: buildings } = useLoad(() => api.get('/buildings').then((r) => r.data), []);
@@ -31,8 +32,9 @@ export default function Tenants() {
           <option value="vacated">Vacated</option>
         </select>
         <input placeholder="Search name or phone…" value={filters.search} onChange={(e) => setF('search', e.target.value)} />
+        <label className="check small"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} /> Rent agreement not uploaded{data ? ` (${data.filter((t) => t.status !== 'vacated' && !t.agreement_uploaded).length})` : ''}</label>
       </div>
-      {loading && !data ? <Loading /> : <TenantList rows={data} showBuilding />}
+      {loading && !data ? <Loading /> : <TenantList rows={pendingOnly ? data.filter((t) => t.status !== 'vacated' && !t.agreement_uploaded) : data} showBuilding />}
 
       {adding && !pickBuilding && (
         <Modal title="Which building?" onClose={() => setAdding(false)}>

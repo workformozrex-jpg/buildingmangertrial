@@ -25,6 +25,7 @@ class TenantController extends ApiController
                 $row = $t->toArray();
                 $row['outstanding'] = (float) $t->invoices()->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');
                 $row['next_due'] = $t->nextRentDue();
+                $row['agreement_uploaded'] = $t->hasSignedAgreement();
 
                 return $row;
             });
@@ -103,6 +104,17 @@ class TenantController extends ApiController
         return $this->detail($tenant->fresh());
     }
 
+    /** The company's rent agreement filled with this tenant's details (Word file), to print and notarise. */
+    public function agreement(Request $request, Tenant $tenant, \App\Services\AgreementService $agreements)
+    {
+        $this->ensureBuilding($request, $tenant->building_id);
+        abort_unless($tenant->lease, 422, 'Add the lease details first.');
+
+        return response()->download($agreements->make($tenant), $agreements->filename($tenant), [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ])->deleteFileAfterSend();
+    }
+
     public function destroy(Request $request, Tenant $tenant)
     {
         $this->ensureBuilding($request, $tenant->building_id);
@@ -165,6 +177,7 @@ class TenantController extends ApiController
             'lease.lock_in_months' => 'nullable|integer|min:0',
             'lease.monthly_rent' => 'required|integer|min:0',
             'lease.cam_charge' => 'nullable|integer|min:0',
+            'lease.min_electricity_charge' => 'nullable|integer|min:0',
             'lease.gst_rate' => 'required|numeric|min:0|max:28',
             'lease.rent_due_day' => 'required|integer|min:1|max:28',
             'lease.invoice_day' => 'nullable|integer|min:1|max:28',

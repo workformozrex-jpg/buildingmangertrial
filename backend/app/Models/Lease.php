@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Lease extends BaseModel
 {
     protected $fillable = [
-        'tenant_id', 'start_date', 'end_date', 'move_out_date', 'lock_in_months', 'monthly_rent', 'cam_charge',
+        'tenant_id', 'start_date', 'end_date', 'move_out_date', 'lock_in_months', 'monthly_rent', 'cam_charge', 'min_electricity_charge',
         'gst_rate', 'rent_due_day', 'invoice_day', 'grace_days', 'late_fee_type', 'late_fee_value',
         'escalation_pct', 'escalation_every_months', 'tds_pct', 'notice_months', 'status',
     ];

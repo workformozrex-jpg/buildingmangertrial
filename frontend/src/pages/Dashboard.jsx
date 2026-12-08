@@ -66,6 +66,7 @@ export default function Dashboard() {
             <Card title="Occupancy" value={`${c.occupancy_pct}%`} sub={`${c.offices_occupied} occupied · ${c.offices_available} available · ${c.offices_in_process} in process`} />
             <Card title="Maintenance this month" value={inr(c.maintenance_month)} />
             <Card title="Security deposits held" value={inr(c.deposits_held)} />
+            {c.agreements_pending > 0 && <Link to="/tenants" className="card-link"><Card title="Rent agreements pending" value={c.agreements_pending} sub="signed copy not uploaded" tone="warn" /></Link>}
           </div>
 
           <div className="grid-2">

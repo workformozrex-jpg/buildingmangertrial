@@ -91,6 +91,7 @@ export default function DocumentsPanel({ ownerType, ownerId, documents, docTypes
 }
 
 export const LEASE_DOC_TYPES = [
+  { value: 'notarised_agreement', label: 'Signed / notarised rent agreement' },
   { value: 'lease_agreement', label: 'Lease / leave & licence agreement' },
   { value: 'stamp_paper', label: 'Stamp paper / registration' },
   { value: 'police_verification', label: 'Police verification' },

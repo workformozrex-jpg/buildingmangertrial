@@ -50,7 +50,7 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
               const late = ['sent', 'partly_paid', 'overdue'].includes(inv.status) && daysFromToday(inv.due_date) < 0;
               return (
                 <tr key={inv.id} className={inv.status === 'overdue' ? 'row-bad' : ''}>
-                  <td><button className="link" onClick={() => setViewing(inv.id)}>{inv.invoice_no}</button></td>
+                  <td><button className="link" onClick={() => setViewing(inv.id)}>{inv.invoice_no}</button>{inv.kind && inv.kind !== 'other' && <div className="small muted">{inv.kind === 'electricity' ? 'Electricity' : 'Rent'}</div>}</td>
                   {showTenant && <td>{inv.tenant ? <Link to={`/tenants/${inv.tenant_id}`}>{inv.tenant.name}</Link> : '—'}</td>}
                   {showBuilding && <td>{inv.building?.name}</td>}
                   <td>{inv.period_start ? fmtMonth(inv.period_start) : 'One-off'}</td>

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Invoice extends BaseModel
 {
     protected $fillable = [
-        'building_id', 'tenant_id', 'lease_id', 'invoice_no', 'period_start', 'period_end', 'issue_date',
+        'building_id', 'tenant_id', 'lease_id', 'kind', 'invoice_no', 'period_start', 'period_end', 'issue_date',
         'due_date', 'subtotal', 'gst_amount', 'total', 'amount_paid', 'balance', 'status', 'is_auto',
         'sent_at', 'notes',
     ];

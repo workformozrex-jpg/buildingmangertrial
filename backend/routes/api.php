@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\OfficeController;
 use App\Http\Controllers\Api\OfficePhotoController;
 use App\Http\Controllers\Api\PartnerController;
+use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
@@ -63,6 +64,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/offices/{office}/history', [OfficeController::class, 'history']);
         Route::get('/tenants', [TenantController::class, 'index']);
         Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
+        Route::get('/tenants/{tenant}/agreement', [TenantController::class, 'agreement']);
+        Route::get('/settings/company', [SettingsController::class, 'company']);
+        Route::get('/settings/company/signature', [SettingsController::class, 'signature']);
         Route::get('/companies', [CompanyController::class, 'index']);
         Route::get('/companies/{company}', [CompanyController::class, 'show']);
         Route::get('/invoices', [InvoiceController::class, 'index']);
@@ -134,6 +138,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invoices/{invoice}/send', [InvoiceController::class, 'send']);
         Route::post('/invoices/{invoice}/remind', [InvoiceController::class, 'remind']);
         Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'storePayment']);
+        Route::post('/tenants/{tenant}/electricity-invoice', [InvoiceController::class, 'electricity']);
         Route::put('/tenants/{tenant}/deposit', [TenantRecordsController::class, 'saveDeposit']);
         Route::post('/tenants/{tenant}/deposit/receipts', [TenantRecordsController::class, 'storeDepositReceipt']);
         Route::post('/electricity-bills/{bill}/payments', [TenantRecordsController::class, 'storeElectricityPayment']);
@@ -162,6 +167,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/buildings', [BuildingController::class, 'store']);
         Route::put('/buildings/{building}', [BuildingController::class, 'update']);
         Route::delete('/buildings/{building}', [BuildingController::class, 'destroy']);
+
+        // Company profile (invoices, invoice emails, rent agreements)
+        Route::put('/settings/company', [SettingsController::class, 'updateCompany']);
+        Route::post('/settings/company/signature', [SettingsController::class, 'uploadSignature']);
+        Route::delete('/settings/company/signature', [SettingsController::class, 'deleteSignature']);
 
         // Partners, their shares and the company bank accounts of each building
         Route::post('/partners', [PartnerController::class, 'store']);

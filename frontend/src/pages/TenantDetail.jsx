@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import api, { errorMessage } from '../api';
+import api, { downloadFile, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import DocumentsPanel, { LEASE_DOC_TYPES } from '../components/DocumentsPanel';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
@@ -28,6 +28,10 @@ export default function TenantDetail() {
   const due = t.next_due;
   const dueIn = due ? daysFromToday(due.date) : null;
 
+  async function getAgreement() {
+    try { await downloadFile(`/tenants/${t.id}/agreement`, `Rent Agreement - ${t.name.replace(/[^A-Za-z0-9 ._-]/g, '')}.docx`); } catch (e) { toast(errorMessage(e), 'bad'); }
+  }
+
   async function remind() {
     try {
       const { data } = await api.post(`/invoices/${due.invoice_id}/remind`);
@@ -43,6 +47,7 @@ export default function TenantDetail() {
       <PageHead title={t.name} sub={`${t.contact_person} · ${t.phone} · ${t.email}`}>
         <Badge status={t.status} />
         {can.money && <button className="btn" onClick={() => setInvoicing(true)}>+ One-off invoice</button>}
+        {lease && <button className="btn" onClick={getAgreement}>Rent agreement (Word)</button>}
         {can.property && <button className="btn" onClick={() => setEditing(true)}>Edit tenant & lease</button>}
         {can.property && t.status !== 'vacated' && <button className="btn" onClick={() => setMoving(true)}>Move to another building</button>}
       </PageHead>
@@ -71,6 +76,13 @@ export default function TenantDetail() {
         <Card title="Security deposit" value={t.deposit ? inr(t.deposit.amount) : '—'} sub={t.deposit ? (Number(t.deposit.balance_due) > 0 ? `${inr(t.deposit.balance_due)} still to receive` : label(t.deposit.status)) : 'Not recorded'} tone={t.deposit && Number(t.deposit.balance_due) > 0 ? 'warn' : ''} />
         <Card title="Lease" value={lease ? `${fmtDate(lease.start_date)} → ${fmtDate(lease.end_date)}` : '—'} sub={lease?.offices?.map((o) => `Office ${o.unit_no}`).join(', ')} />
       </div>
+      {t.status !== 'vacated' && !t.agreement_uploaded && (
+        <div className="notice warn">
+          <strong>Rent agreement not uploaded yet.</strong> Download it filled with this tenant's details, get it signed and notarised, then upload the scanned copy as <em>Signed / notarised rent agreement</em>.
+          <button className="btn small" onClick={getAgreement}>Download agreement</button>
+          <button className="btn small" onClick={() => setTab('documents')}>Upload signed copy</button>
+        </div>
+      )}
       {due?.invoice_id && can.money && dueIn <= 5 && (
         <div className="notice">
           Rent of {inr(due.amount)} is {dueIn < 0 ? `${-dueIn} days overdue` : dueIn === 0 ? 'due today' : `due in ${dueIn} days`}.
@@ -82,7 +94,7 @@ export default function TenantDetail() {
         { value: 'rent', label: 'Rent records', count: t.invoices.length },
         { value: 'electricity', label: 'Electricity bills', count: t.electricity_bills.length },
         { value: 'deposit', label: 'Security deposit' },
-        { value: 'documents', label: 'Lease documents', count: t.documents.length },
+        { value: 'documents', label: t.agreement_uploaded ? 'Lease documents' : 'Lease documents ⚠', count: t.documents.length },
         { value: 'lease', label: 'Lease terms' },
         { value: 'access', label: 'Portal login', count: (t.logins || []).length },
       ]} />
@@ -140,6 +152,13 @@ function Electricity({ tenant, reload }) {
   const [listing, setListing] = useState(null);
   const offices = tenant.lease?.offices || [];
   const last = tenant.electricity_bills[0];
+  async function invoiceNow() {
+    try {
+      const { data } = await api.post(`/tenants/${tenant.id}/electricity-invoice`, {});
+      toast(`Electricity invoice ${data.invoice.invoice_no} created as draft (with GST). Send it from the Rent records tab.`);
+      reload();
+    } catch (e) { toast(errorMessage(e), 'bad'); }
+  }
   const rate = Number(tenant.building?.electricity_rate || 0);
 
   const fields = (v) => {
@@ -159,7 +178,8 @@ function Electricity({ tenant, reload }) {
   return (
     <>
       <div className="filters">
-        <span className="muted small">Bills can be paid in parts. Whatever is still due is added to the next monthly rent invoice when the building is set to do so.</span>
+        <span className="muted small">Bills can be paid in parts. Whatever is still due goes on a separate electricity tax invoice (with GST) in the monthly invoice run, or now with "Raise electricity invoice now".</span>
+        {can.money && tenant.electricity_bills.some((b) => !b.invoice_id && Number(b.balance) > 0) && <button className="btn" onClick={invoiceNow}>Raise electricity invoice now</button>}
         {can.property && <button className="btn primary" onClick={() => setEditing({ prev_reading: last?.curr_reading ?? 0, rate, fixed_charges: 0, office_id: offices[0]?.id })}>+ Add electricity bill</button>}
       </div>
       {tenant.electricity_bills.length === 0 ? <Empty>No electricity bills yet.</Empty> : (

@@ -9,8 +9,8 @@ class Building extends BaseModel
 {
     protected $fillable = [
         'name', 'code', 'address', 'city', 'state', 'pincode', 'total_floors', 'total_area',
-        'owner_name', 'gstin', 'bank_details', 'invoice_day', 'auto_send_invoices',
-        'electricity_rate', 'bill_electricity_with_rent', 'status',
+        'owner_name', 'head_owner_name', 'head_lease_date', 'authority_permission_date', 'gstin', 'bank_details', 'invoice_day', 'auto_send_invoices',
+        'electricity_rate', 'electricity_gst_rate', 'bill_electricity_with_rent', 'status',
     ];
 
     protected $casts = [
@@ -18,6 +18,9 @@ class Building extends BaseModel
         'bill_electricity_with_rent' => 'boolean',
         'total_area' => 'decimal:2',
         'electricity_rate' => 'decimal:2',
+        'electricity_gst_rate' => 'decimal:2',
+        'head_lease_date' => 'date',
+        'authority_permission_date' => 'date',
     ];
 
     public function offices(): HasMany
