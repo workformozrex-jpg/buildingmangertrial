@@ -1,0 +1,107 @@
+# The Corporate Canvas -- local server
+#   First time:  copy .env.example to .env (start.sh / start.bat does this), then:  docker compose up -d --build
+#   Open:        http://localhost:8080   (or http://<this computer's IP>:8080 from other computers)
+name: corporate-canvas
+
+x-laravel-env: &laravel-env
+  APP_NAME: "The Corporate Canvas"
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:-}
+  APP_URL: ""                       # blank = photo links work from any address (localhost or LAN IP)
+  APP_TIMEZONE: Asia/Kolkata
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+  LOG_CHANNEL: daily
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: ${DB_DATABASE:-building_manager}
+  DB_USERNAME: ${DB_USERNAME:-canvas}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-mailpit}
+  MAIL_PORT: ${MAIL_PORT:-1025}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-accounts@corporatecanvas.local}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-The Corporate Canvas}
+  WEBSITE_SHOW_RENT: ${WEBSITE_SHOW_RENT:-false}
+  WEBSITE_STATUSES: ${WEBSITE_STATUSES:-available}
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-building_manager}
+      MYSQL_USER: ${DB_USERNAME:-canvas}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+      TZ: Asia/Kolkata
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${DB_PORT_ON_HOST:-3307}:3306"   # only this computer can reach MySQL directly
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: { context: ., dockerfile: docker/app/Dockerfile }
+    image: corporate-canvas-api
+    restart: unless-stopped
+    environment: *laravel-env
+    volumes:
+      - storage:/var/www/api/storage     # uploads (leases, IDs, bills, photos), logs, app key
+    depends_on:
+      db: { condition: service_healthy }
+
+  scheduler:                              # automatic invoices (06:00) and rent reminders (06:30)
+    image: corporate-canvas-api
+    restart: unless-stopped
+    command: ["schedule"]
+    environment: *laravel-env
+    volumes:
+      - storage:/var/www/api/storage
+    depends_on:
+      app: { condition: service_started }
+
+  web:
+    build: { context: ., dockerfile: docker/web/Dockerfile }
+    image: corporate-canvas-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    volumes:
+      - storage:/var/www/api/storage:ro   # to serve office photos
+    depends_on:
+      - app
+
+  mailpit:                                # catches emails while testing: http://localhost:8025
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  phpmyadmin:                             # optional database screen: docker compose --profile tools up -d
+    image: phpmyadmin:5
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+    ports:
+      - "127.0.0.1:${PMA_PORT:-8081}:80"
+    depends_on:
+      - db
+
+volumes:
+  db-data:
+  storage:

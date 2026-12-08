@@ -14,3 +14,7 @@ backend/storage/logs/
 .DS_Store
 .idea/
 .vscode/
+
+# Local server (docker compose)
+.env
+backups/

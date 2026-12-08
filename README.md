@@ -20,6 +20,12 @@ building-manager/
 
 ---
 
+
+> **Quickest way to run it on your own computer or office server:** see [LOCAL-SERVER.md](LOCAL-SERVER.md).
+> Install Docker Desktop, then double-click `start.bat` (Windows) or run `./start.sh` (Mac/Linux).
+> It sets up MySQL, the Laravel API, the daily invoice scheduler, the website and app on `http://localhost:8080`,
+> plus a test mailbox and backup/restore scripts. The manual steps below are for setting it up without Docker.
+
 ## 1. Requirements
 
 - PHP 8.2+ with `pdo_mysql`, `mbstring`, `gd` (for PDF), `fileinfo`
