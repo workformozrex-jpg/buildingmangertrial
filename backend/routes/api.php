@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PartnerController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TemplatesController;
 use App\Http\Controllers\Api\EmailsController;
+use App\Http\Controllers\Api\MailServerController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\ReportController;
@@ -188,6 +189,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // Formats: email texts, invoice texts, rent agreement template
         Route::put('/settings/templates/{key}', [TemplatesController::class, 'update']);
         Route::put('/settings/email-schedule', [EmailsController::class, 'updateSchedule']);
+        Route::get('/settings/mail-server', [MailServerController::class, 'show']);
+        Route::put('/settings/mail-server', [MailServerController::class, 'update']);
+        Route::post('/settings/mail-server/test', [MailServerController::class, 'test'])->middleware('throttle:10,1');
         Route::delete('/settings/templates/{key}', [TemplatesController::class, 'reset']);
         Route::post('/settings/agreement-template', [TemplatesController::class, 'uploadAgreementTemplate']);
         Route::delete('/settings/agreement-template', [TemplatesController::class, 'resetAgreementTemplate']);

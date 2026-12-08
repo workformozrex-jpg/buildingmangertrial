@@ -86,7 +86,20 @@ To use port 80, so that people type just `http://192.168.1.20`: set `WEB_PORT=80
 By default **no email leaves this computer**. Invoices, reminders and login details are caught
 by Mailpit, which you can view at **http://localhost:8025**. Use this to test.
 
-To send real emails, edit `.env`. For example, Gmail or Google Workspace with an
+To send real emails, sign in as admin and open **Settings → Emails → Mail server**:
+
+1. Email provider: **Titan / GoDaddy Professional Email** (for mail you read at
+   `secureserver.titan.email` or `app.titan.email`). This fills in `smtp.titan.email`, port 465, SSL.
+2. Email address and password: the same ones you use to sign in to webmail.
+3. Sender name, for example *Corporate Canvas Accounts*.
+4. **Send test email**, check the inbox, then tick **Send the app's emails through this mailbox** and **Save**.
+
+If the test cannot connect, choose port **587** with **STARTTLS** (some networks block 465). EU-hosted
+Titan accounts use `smtp0101.titan.email` (choose *Titan — EU-hosted*). The password is stored
+encrypted with the app key; emails sent by the app do not show in webmail's Sent folder, so keep
+**Send me a copy of every email** ticked to have a copy in your inbox.
+
+You can also set the server in `.env` instead (used while the Settings mail server is off). For example, Gmail or Google Workspace with an
 [app password](https://myaccount.google.com/apppasswords):
 
 ```dotenv

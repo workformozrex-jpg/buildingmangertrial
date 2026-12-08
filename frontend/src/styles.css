@@ -364,3 +364,8 @@ textarea { width: 100%; resize: vertical; }
 .ph-list .chip { font-family: ui-monospace, monospace; font-size: 12px; }
 .fmt-when { margin-top: 3px; color: var(--accent); }
 .email-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pw-row { display: flex; gap: 6px; }
+.pw-row input { flex: 1; }
+.ms-test { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ms-test input { flex: 1; min-width: 220px; }
+.notice.ok { background: var(--good-soft); border-color: #a7d7b5; color: var(--good); margin: 10px 0 0; }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { FormatEditor, renderTemplate } from './Formats';
+import MailServer from './MailServer';
 import { Badge, Confirm, Empty, Loading, Modal, useLoad, useToast } from './ui';
 import { fmtDate } from '../utils';
 
@@ -42,6 +43,7 @@ export default function EmailSettings() {
 
   return (
     <>
+      {can.admin && <MailServer />}
       <section className="panel">
         <div className="panel-head">
           <h3>Schedule</h3>
