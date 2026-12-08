@@ -7,6 +7,7 @@ import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
 import LoginForm from '../components/LoginForm';
 import MoveTenant from '../components/MoveTenant';
+import { PartPayModal, PaymentsList } from '../components/PartPay';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label, opts, PAYMENT_MODES } from '../utils';
 
@@ -45,6 +46,14 @@ export default function TenantDetail() {
         {can.property && <button className="btn" onClick={() => setEditing(true)}>Edit tenant & lease</button>}
         {can.property && t.status !== 'vacated' && <button className="btn" onClick={() => setMoving(true)}>Move to another building</button>}
       </PageHead>
+      {t.contacts?.length > 0 && (
+        <div className="link-strip">
+          <span>Other contacts:</span>
+          {t.contacts.map((c, i) => (
+            <span key={i}><strong>{c.name}</strong>{c.designation && ` (${c.designation})`}{c.phone && ` · ${c.phone}`}{c.email && ` · ${c.email}`}{c.cc_invoices && <span className="muted small"> · gets invoice copies</span>}</span>
+          ))}
+        </div>
+      )}
       {(t.company || t.moved_from || t.moved_to) && (
         <div className="link-strip">
           {t.company && <span>Company: <Link to={`/companies/${t.company.id}`}>{t.company.name}</Link></span>}
@@ -59,7 +68,7 @@ export default function TenantDetail() {
           tone={dueIn != null && dueIn < 0 ? 'bad' : dueIn != null && dueIn <= 5 ? 'warn' : ''} />
         <Card title="Outstanding" value={inr(t.outstanding)} tone={t.outstanding > 0 ? 'bad' : ''} />
         <Card title="Current rent" value={t.current_rent != null ? inr(t.current_rent) : '—'} sub={lease ? `+ CAM ${inr(lease.cam_charge)} + GST ${Number(lease.gst_rate)}%` : ''} />
-        <Card title="Security deposit" value={t.deposit ? inr(t.deposit.amount) : '—'} sub={t.deposit ? label(t.deposit.status) : 'Not recorded'} />
+        <Card title="Security deposit" value={t.deposit ? inr(t.deposit.amount) : '—'} sub={t.deposit ? (Number(t.deposit.balance_due) > 0 ? `${inr(t.deposit.balance_due)} still to receive` : label(t.deposit.status)) : 'Not recorded'} tone={t.deposit && Number(t.deposit.balance_due) > 0 ? 'warn' : ''} />
         <Card title="Lease" value={lease ? `${fmtDate(lease.start_date)} → ${fmtDate(lease.end_date)}` : '—'} sub={lease?.offices?.map((o) => `Office ${o.unit_no}`).join(', ')} />
       </div>
       {due?.invoice_id && can.money && dueIn <= 5 && (
@@ -127,6 +136,8 @@ function Electricity({ tenant, reload }) {
   const toast = useToast();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [paying, setPaying] = useState(null);
+  const [listing, setListing] = useState(null);
   const offices = tenant.lease?.offices || [];
   const last = tenant.electricity_bills[0];
   const rate = Number(tenant.building?.electricity_rate || 0);
@@ -140,31 +151,21 @@ function Electricity({ tenant, reload }) {
       { name: 'prev_reading', label: 'Previous reading', type: 'number', third: true },
       { name: 'curr_reading', label: 'Current reading', type: 'number', third: true, help: `${units} units` },
       { name: 'rate', label: 'Rate (₹ / unit)', type: 'number', third: true },
-      { name: 'fixed_charges', label: 'Fixed / DG charges (₹)', type: 'number', half: true },
-      { name: 'amount', label: 'Amount (₹)', type: 'number', half: true, help: `Calculated: ${inr(calc, 2)} — leave blank to use it` },
+      { name: 'fixed_charges', label: 'Fixed / DG charges (₹)', type: 'money', half: true },
+      { name: 'amount', label: 'Amount (₹)', type: 'money', half: true, help: `Calculated: ${inr(Math.round(calc))} — leave blank to use it (bills are in whole rupees)` },
     ];
   };
-
-  async function markPaid(b) {
-    try {
-      await api.put(`/electricity-bills/${b.id}`, { ...b, billing_month: b.billing_month.slice(0, 10), mark_paid: true });
-      toast('Marked paid.');
-      reload();
-    } catch (e) {
-      toast(errorMessage(e), 'bad');
-    }
-  }
 
   return (
     <>
       <div className="filters">
-        <span className="muted small">Unpaid bills are added to the next monthly rent invoice when the building is set to do so.</span>
+        <span className="muted small">Bills can be paid in parts. Whatever is still due is added to the next monthly rent invoice when the building is set to do so.</span>
         {can.property && <button className="btn primary" onClick={() => setEditing({ prev_reading: last?.curr_reading ?? 0, rate, fixed_charges: 0, office_id: offices[0]?.id })}>+ Add electricity bill</button>}
       </div>
       {tenant.electricity_bills.length === 0 ? <Empty>No electricity bills yet.</Empty> : (
         <div className="scroll">
           <table className="table stack">
-            <thead><tr><th>Month</th><th>Office</th><th className="num">Readings</th><th className="num">Units</th><th className="num">Rate</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Month</th><th>Office</th><th className="num">Readings</th><th className="num">Units</th><th className="num">Rate</th><th className="num">Amount</th><th className="num">Due</th><th>Status</th><th /></tr></thead>
             <tbody>
               {tenant.electricity_bills.map((b) => (
                 <tr key={b.id}>
@@ -173,16 +174,17 @@ function Electricity({ tenant, reload }) {
                   <td className="num">{Number(b.prev_reading)} → {Number(b.curr_reading)}</td>
                   <td className="num">{Number(b.units)}</td>
                   <td className="num">₹{Number(b.rate)}</td>
-                  <td className="num">{inr(b.amount, 2)}</td>
-                  <td><Badge status={b.status} />{b.paid_on && <div className="small muted">{fmtDate(b.paid_on)}</div>}</td>
+                  <td className="num">{inr(b.amount)}{Number(b.amount_paid) > 0 && b.status !== 'paid' && !b.invoice_id && <div className="small muted">paid {inr(b.amount_paid)}</div>}</td>
+                  <td className={`num ${Number(b.balance) > 0 ? 'bad' : ''}`}>{Number(b.balance) > 0 ? inr(b.balance) : '—'}</td>
+                  <td>
+                    <button className="as-link" title="See payments" onClick={() => setListing(b)}><Badge status={b.status} /></button>
+                    {b.status === 'paid' && b.paid_on && <div className="small muted">{fmtDate(b.paid_on)}</div>}
+                    {b.invoice_id && <div className="small muted">on rent invoice</div>}
+                  </td>
                   <td className="row-actions">
-                    {can.property && b.status === 'unpaid' && (
-                      <>
-                        <button className="btn small ghost" onClick={() => markPaid(b)}>Mark paid</button>
-                        <button className="btn small ghost" onClick={() => setEditing({ ...b, billing_month: b.billing_month.slice(0, 7) })}>Edit</button>
-                        <button className="btn small ghost danger-text" onClick={() => setDeleting(b)}>Delete</button>
-                      </>
-                    )}
+                    {can.money && !b.invoice_id && Number(b.balance) > 0 && <button className="btn small primary" onClick={() => setPaying(b)}>{Number(b.amount_paid) > 0 ? 'Pay rest' : 'Pay'}</button>}
+                    {can.property && !b.invoice_id && b.status !== 'paid' && <button className="btn small ghost" onClick={() => setEditing({ ...b, billing_month: b.billing_month.slice(0, 7) })}>Edit</button>}
+                    {can.property && !b.invoice_id && !(b.payments || []).length && <button className="btn small ghost danger-text" onClick={() => setDeleting(b)}>Delete</button>}
                   </td>
                 </tr>
               ))}
@@ -201,6 +203,11 @@ function Electricity({ tenant, reload }) {
           onClose={() => setEditing(null)} />
       )}
       {deleting && <Confirm text="Delete this electricity bill?" onClose={() => setDeleting(null)} onYes={async () => { await api.delete(`/electricity-bills/${deleting.id}`); reload(); }} />}
+      {paying && <PartPayModal title={`Electricity ${fmtMonth(paying.billing_month)} — payment`} due={Number(paying.balance)} total={Number(paying.amount)}
+        url={`/electricity-bills/${paying.id}/payments`} buildingId={tenant.building_id} withSource onClose={() => setPaying(null)} onSaved={reload} />}
+      {listing && <PaymentsList title={`Electricity ${fmtMonth(listing.billing_month)} — payments`} total={listing.amount} paid={listing.amount_paid}
+        rows={listing.payments || []} showSource deleteUrl={listing.invoice_id ? null : (r) => `/electricity-payments/${r.id}`} onChanged={reload}
+        onClose={() => setListing(null)} onPay={listing.invoice_id ? null : () => setPaying(listing)} />}
     </>
   );
 }
@@ -210,33 +217,54 @@ function Deposit({ tenant, reload }) {
   const toast = useToast();
   const d = tenant.deposit;
   const [editing, setEditing] = useState(false);
+  const [receiving, setReceiving] = useState(false);
   const [deductions, setDeductions] = useState(d?.deductions || []);
+  const [dedErr, setDedErr] = useState('');
 
   const fields = [
-    { name: 'amount', label: 'Deposit amount (₹)', type: 'number', required: true, half: true },
+    { name: 'amount', label: 'Agreed deposit (₹)', type: 'money', required: true, half: true, min: d ? Number(d.amount_received) : 0,
+      help: d && Number(d.amount_received) > 0 ? `${inr(d.amount_received)} already received` : '' },
     { name: 'status', label: 'Status', type: 'select', required: true, half: true, options: opts(['held', 'partly_refunded', 'refunded', 'adjusted']) },
-    { name: 'received_on', label: 'Received on', type: 'date', third: true },
-    { name: 'mode', label: 'Mode', type: 'select', third: true, options: PAYMENT_MODES },
-    { name: 'reference', label: 'Reference', third: true },
+    { section: d ? null : 'Received so far', hidden: !!d },
+    { name: 'received_now', label: 'Received now (₹)', type: 'money', half: true, hidden: !!d, help: 'Leave blank if nothing is received yet. Record the rest later with "Receive instalment".' },
+    { name: 'received_on', label: 'Received on', type: 'date', half: true, hidden: !!d },
+    { name: 'mode', label: 'Mode', type: 'select', half: true, options: PAYMENT_MODES, hidden: !!d },
+    { name: 'reference', label: 'Reference', half: true, hidden: !!d },
     { section: 'At move-out' },
-    { name: 'refund_amount', label: 'Refund amount (₹)', type: 'number', half: true },
+    { name: 'refund_amount', label: 'Refund amount (₹)', type: 'money', half: true },
     { name: 'refunded_on', label: 'Refunded on', type: 'date', half: true },
   ];
 
   const totalDed = deductions.reduce((s, x) => s + Number(x.amount || 0), 0);
-  const balance = d ? Number(d.amount) - Number(d.refund_amount) - Number(d.total_deductions) : 0;
+  const held = d ? Number(d.amount_received) - Number(d.refund_amount) - Number(d.total_deductions) : 0;
+  const receipts = d?.receipts || [];
 
   return (
     <>
       {!d ? <Empty>No security deposit recorded.</Empty> : (
-        <div className="kv-grid">
-          <div><span>Amount</span>{inr(d.amount)}</div>
-          <div><span>Status</span><Badge status={d.status} /></div>
-          <div><span>Received</span>{fmtDate(d.received_on)} {d.mode && `· ${d.mode}`} {d.reference && `· ${d.reference}`}</div>
-          <div><span>Deductions</span>{inr(d.total_deductions)}</div>
-          <div><span>Refunded</span>{inr(d.refund_amount)} {d.refunded_on && `on ${fmtDate(d.refunded_on)}`}</div>
-          <div><span>Still held</span><strong>{inr(balance)}</strong></div>
-        </div>
+        <>
+          <div className="kv-grid">
+            <div><span>Agreed deposit</span>{inr(d.amount)}</div>
+            <div><span>Received</span>{inr(d.amount_received)} {receipts.length > 1 && <span className="muted small">in {receipts.length} instalments</span>}</div>
+            <div><span>Still to receive</span><strong className={Number(d.balance_due) > 0 ? 'bad' : ''}>{inr(d.balance_due)}</strong></div>
+            <div><span>Status</span><Badge status={d.status} /></div>
+            <div><span>Deductions</span>{inr(d.total_deductions)}</div>
+            <div><span>Refunded</span>{inr(d.refund_amount)} {d.refunded_on && `on ${fmtDate(d.refunded_on)}`}</div>
+            <div><span>Held now</span><strong>{inr(held)}</strong></div>
+          </div>
+          <h3>Instalments received</h3>
+          {!receipts.length ? <Empty>Nothing received yet.</Empty> : (
+            <table className="table stack">
+              <thead><tr><th>#</th><th>Date</th><th>Mode</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
+              <tbody>
+                {receipts.map((r, i) => (
+                  <tr key={r.id}><td>{i + 1}</td><td>{fmtDate(r.received_on)}</td><td>{r.mode || '—'}</td><td>{r.reference || '—'}</td><td className="num">{inr(r.amount)}</td>
+                    <td className="row-actions">{can.correct && <button className="btn small ghost danger-text" onClick={async () => { try { await api.delete(`/deposit-receipts/${r.id}`); toast('Instalment deleted.'); reload(); } catch (e) { toast(errorMessage(e), 'bad'); } }}>Delete</button>}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
       )}
       {d?.deductions?.length > 0 && (
         <table className="table">
@@ -244,10 +272,21 @@ function Deposit({ tenant, reload }) {
           <tbody>{d.deductions.map((x, i) => <tr key={i}><td>{x.reason}</td><td className="num">{inr(x.amount)}</td></tr>)}</tbody>
         </table>
       )}
-      {can.money && <button className="btn primary" onClick={() => { setDeductions(d?.deductions || []); setEditing(true); }}>{d ? 'Update deposit' : 'Record deposit'}</button>}
+      <div className="filters">
+        {can.money && d && Number(d.balance_due) > 0 && <button className="btn primary" onClick={() => setReceiving(true)}>Receive instalment</button>}
+        {can.money && <button className={`btn ${d ? '' : 'primary'}`} onClick={() => { setDeductions(d?.deductions || []); setDedErr(''); setEditing(true); }}>{d ? 'Update deposit' : 'Record deposit'}</button>}
+      </div>
+      {receiving && <PartPayModal title="Security deposit — instalment" verb="received" due={Number(d.balance_due)} total={Number(d.amount)} dateField="received_on"
+        url={`/tenants/${tenant.id}/deposit/receipts`} onClose={() => setReceiving(false)} onSaved={reload} />}
       {editing && (
-        <FormModal title="Security deposit" fields={fields} initial={d ? { ...d, received_on: d.received_on?.slice(0, 10), refunded_on: d.refunded_on?.slice(0, 10) } : { status: 'held' }}
-          onSubmit={async (v) => { await api.put(`/tenants/${tenant.id}/deposit`, { ...v, deductions }); toast('Deposit saved.'); reload(); }}
+        <FormModal title="Security deposit" fields={fields} initial={d ? { ...d, refunded_on: d.refunded_on?.slice(0, 10) } : { status: 'held' }}
+          onSubmit={async (v) => {
+            if (deductions.some((x) => !/^\d+$/.test(String(x.amount ?? '')))) { setDedErr('Deduction amounts must be whole rupees (no paise, no minus).'); throw new Error('Check the deduction amounts.'); }
+            const { receipts: _r, ...rest } = v;
+            await api.put(`/tenants/${tenant.id}/deposit`, { ...rest, deductions });
+            toast('Deposit saved.');
+            reload();
+          }}
           onClose={() => setEditing(false)}>
           {() => (
             <div className="field">
@@ -255,11 +294,14 @@ function Deposit({ tenant, reload }) {
               {deductions.map((x, i) => (
                 <div className="line-row" key={i}>
                   <input placeholder="Reason" value={x.reason} required onChange={(e) => setDeductions((ds) => ds.map((y, j) => (j === i ? { ...y, reason: e.target.value } : y)))} />
-                  <input type="number" step="any" placeholder="Amount ₹" value={x.amount} required onChange={(e) => setDeductions((ds) => ds.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} />
+                  <input type="number" inputMode="numeric" step="1" min="0" placeholder="Amount ₹" value={x.amount} required
+                    onKeyDown={(e) => { if (['-', '+', '.', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+                    onChange={(e) => setDeductions((ds) => ds.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} />
                   <button type="button" className="icon-btn" aria-label="Remove" onClick={() => setDeductions((ds) => ds.filter((_, j) => j !== i))}>×</button>
                 </div>
               ))}
               <button type="button" className="btn small ghost" onClick={() => setDeductions((ds) => [...ds, { reason: '', amount: '' }])}>+ Add deduction</button>
+              {dedErr && <div className="error-text">{dedErr}</div>}
             </div>
           )}
         </FormModal>

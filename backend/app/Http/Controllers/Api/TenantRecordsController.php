@@ -2,61 +2,157 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\DepositReceipt;
 use App\Models\ElectricityBill;
+use App\Models\ElectricityPayment;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
-/** Electricity bills and the security deposit on a tenant. */
+/** Electricity bills (paid in full or in parts) and the security deposit (received in full or in parts). */
 class TenantRecordsController extends ApiController
 {
     public function storeElectricity(Request $request, Tenant $tenant)
     {
         $this->ensureBuilding($request, $tenant->building_id);
+        $bill = $tenant->electricityBills()->create($this->electricityData($request, $tenant) + ['status' => 'unpaid', 'amount_paid' => 0]);
 
-        return response()->json($tenant->electricityBills()->create($this->electricityData($request, $tenant)), 201);
+        return response()->json($bill, 201);
     }
 
     public function updateElectricity(Request $request, ElectricityBill $bill)
     {
         $this->ensureBuilding($request, $bill->tenant->building_id);
-        abort_if($bill->status === 'invoiced', 422, 'This bill is already on an invoice. Cancel the invoice to edit it.');
+        abort_if($bill->invoice_id, 422, 'This bill is already on an invoice. Cancel the invoice to edit it.');
         $data = $this->electricityData($request, $bill->tenant);
-        if ($request->boolean('mark_paid')) {
-            $data['status'] = 'paid';
-            $data['paid_on'] = $request->input('paid_on', now()->toDateString());
-        }
-        $bill->update($data);
+        abort_if($data['amount'] < (float) $bill->amount_paid - 0.5, 422, 'The bill amount cannot be less than the ₹'.number_format((float) $bill->amount_paid).' already paid.');
+        DB::transaction(function () use ($bill, $data, $request) {
+            $bill->update($data);
+            if ($request->boolean('mark_paid') && $bill->balance > 0) { // older screens: pay what is left in one go
+                $bill->payments()->create(['paid_on' => $request->input('paid_on', now()->toDateString()), 'amount' => $bill->balance, 'recorded_by' => $request->user()->id]
+                    + $this->moneySource([], $bill->tenant->building_id));
+            }
+            $bill->recalculate();
+        });
 
-        return $bill;
+        return $bill->fresh('payments');
     }
 
     public function destroyElectricity(Request $request, ElectricityBill $bill)
     {
         $this->ensureBuilding($request, $bill->tenant->building_id);
-        abort_if($bill->status === 'invoiced', 422, 'This bill is already on an invoice.');
+        abort_if($bill->invoice_id, 422, 'This bill is already on an invoice.');
+        abort_if($bill->payments()->exists(), 422, 'Payments are recorded on this bill. Delete them first.');
         $bill->delete();
 
         return response()->noContent();
     }
 
+    /** Pay an electricity bill in full or in part (two, three or more times). */
+    public function storeElectricityPayment(Request $request, ElectricityBill $bill)
+    {
+        $buildingId = $bill->tenant->building_id;
+        $this->ensureBuilding($request, $buildingId);
+        abort_if($bill->invoice_id, 422, 'This bill is on a rent invoice. Record the payment on the invoice.');
+        $data = $request->validate([
+            'amount' => 'required|integer|min:1',
+            'paid_on' => 'required|date',
+            'mode' => 'nullable|in:cash,bank,upi,cheque',
+            'bank_account_id' => 'nullable|integer',
+            'partner_id' => 'nullable|integer',
+            'reference' => 'nullable|string|max:100',
+        ]);
+        abort_if($data['amount'] > $bill->balance + 0.5, 422, 'That is more than the ₹'.number_format($bill->balance).' still due on this bill.');
+        $bill->payments()->create($this->moneySource($data, $buildingId) + $data + ['recorded_by' => $request->user()->id]);
+        $bill->recalculate();
+
+        return $bill->fresh('payments');
+    }
+
+    public function destroyElectricityPayment(Request $request, ElectricityPayment $payment)
+    {
+        $bill = $payment->bill;
+        $this->ensureBuilding($request, $bill->tenant->building_id);
+        abort_if($bill->invoice_id, 422, 'This bill is on a rent invoice now. Cancel the invoice first.');
+        $payment->delete();
+        $bill->recalculate();
+
+        return $bill->fresh('payments');
+    }
+
+    /** The agreed deposit, deductions and refund. Money received is added with storeDepositReceipt. */
     public function saveDeposit(Request $request, Tenant $tenant)
     {
         $this->ensureBuilding($request, $tenant->building_id);
         $data = $request->validate([
-            'amount' => 'required|numeric|min:0',
+            'amount' => 'required|integer|min:0',
+            'received_now' => 'nullable|integer|min:0',   // only when creating the deposit record
             'received_on' => 'nullable|date',
             'mode' => 'nullable|in:cash,bank,upi,cheque',
             'reference' => 'nullable|string|max:100',
             'deductions' => 'nullable|array',
             'deductions.*.reason' => 'required|string|max:255',
-            'deductions.*.amount' => 'required|numeric|min:0',
-            'refund_amount' => 'nullable|numeric|min:0',
+            'deductions.*.amount' => 'required|integer|min:0',
+            'refund_amount' => 'nullable|integer|min:0',
             'refunded_on' => 'nullable|date',
             'status' => 'required|in:held,partly_refunded,refunded,adjusted',
         ]);
         $data['refund_amount'] = $data['refund_amount'] ?? 0;
+        $existing = $tenant->deposit;
+        abort_if($existing && $data['amount'] < (float) $existing->amount_received - 0.5, 422,
+            'The deposit cannot be less than the ₹'.number_format((float) $existing->amount_received).' already received.');
 
-        return $tenant->deposit()->updateOrCreate(['tenant_id' => $tenant->id], $data);
+        $deposit = DB::transaction(function () use ($tenant, $data, $existing, $request) {
+            $now = $data['received_now'] ?? null;
+            unset($data['received_now']);
+            if ($existing) {
+                unset($data['received_on']);
+                $existing->update($data);
+
+                return $existing;
+            }
+            $deposit = $tenant->deposit()->create(['amount_received' => 0] + $data);
+            $first = $now ?? (! empty($data['received_on']) ? $data['amount'] : 0);
+            abort_if($first > $data['amount'], 422, 'Received now cannot be more than the deposit.');
+            if ($first > 0) {
+                $deposit->receipts()->create(['received_on' => $data['received_on'] ?? now()->toDateString(), 'amount' => $first,
+                    'mode' => $data['mode'] ?? null, 'reference' => $data['reference'] ?? null, 'recorded_by' => $request->user()->id]);
+            }
+            $deposit->recalculate();
+
+            return $deposit;
+        });
+
+        return $deposit->fresh('receipts');
+    }
+
+    /** Deposit received in instalments. */
+    public function storeDepositReceipt(Request $request, Tenant $tenant)
+    {
+        $this->ensureBuilding($request, $tenant->building_id);
+        $deposit = $tenant->deposit;
+        abort_unless($deposit, 422, 'Set the security deposit amount first.');
+        $data = $request->validate([
+            'amount' => 'required|integer|min:1',
+            'received_on' => 'required|date',
+            'mode' => 'nullable|in:cash,bank,upi,cheque',
+            'reference' => 'nullable|string|max:100',
+        ]);
+        abort_if($data['amount'] > $deposit->balance_due + 0.5, 422, 'That is more than the ₹'.number_format($deposit->balance_due).' still to receive.');
+        $deposit->receipts()->create($data + ['recorded_by' => $request->user()->id]);
+        $deposit->recalculate();
+
+        return $deposit->fresh('receipts');
+    }
+
+    public function destroyDepositReceipt(Request $request, DepositReceipt $receipt)
+    {
+        $deposit = $receipt->deposit;
+        $this->ensureBuilding($request, $deposit->tenant->building_id);
+        $receipt->delete();
+        $deposit->recalculate();
+
+        return $deposit->fresh('receipts');
     }
 
     private function electricityData(Request $request, Tenant $tenant): array
@@ -67,18 +163,20 @@ class TenantRecordsController extends ApiController
             'prev_reading' => 'nullable|numeric|min:0',
             'curr_reading' => 'nullable|numeric|min:0',
             'rate' => 'nullable|numeric|min:0',
-            'fixed_charges' => 'nullable|numeric|min:0',
-            'amount' => 'nullable|numeric|min:0', // enter directly instead of readings
+            'fixed_charges' => 'nullable|integer|min:0',
+            'amount' => 'nullable|integer|min:0', // enter directly instead of readings
         ]);
 
         $data['billing_month'] = \Carbon\Carbon::parse($data['billing_month'])->startOfMonth()->toDateString();
         $data['prev_reading'] = $data['prev_reading'] ?? 0;
         $data['curr_reading'] = $data['curr_reading'] ?? 0;
+        abort_if($data['curr_reading'] < $data['prev_reading'], 422, 'The current reading cannot be less than the previous reading.');
         $data['rate'] = $data['rate'] ?? (float) $tenant->building->electricity_rate;
         $data['fixed_charges'] = $data['fixed_charges'] ?? 0;
         $data['units'] = max($data['curr_reading'] - $data['prev_reading'], 0);
-        if (! isset($data['amount']) || $data['amount'] === null || $data['amount'] == 0) {
-            $data['amount'] = round($data['units'] * $data['rate'] + $data['fixed_charges'], 2);
+        if (empty($data['amount'])) {
+            // Bills are in whole rupees.
+            $data['amount'] = (int) round($data['units'] * $data['rate'] + $data['fixed_charges']);
         }
 
         return $data;

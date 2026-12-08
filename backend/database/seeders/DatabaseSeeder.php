@@ -70,7 +70,12 @@ class DatabaseSeeder extends Seeder
         ]);
         $lease->offices()->sync([$offices['1-A']->id]);
         $offices['1-A']->changeStatus('occupied', $admin->id);
-        $t->deposit()->create(['amount' => 540000, 'received_on' => now()->subMonths(8)->startOfMonth(), 'mode' => 'bank', 'status' => 'held']);
+        // Deposit of ₹5,40,000 received in two instalments.
+        $dep = $t->deposit()->create(['amount' => 540000, 'amount_received' => 0, 'mode' => 'bank', 'status' => 'held']);
+        $dep->receipts()->create(['received_on' => now()->subMonths(8)->startOfMonth(), 'amount' => 300000, 'mode' => 'bank']);
+        $dep->receipts()->create(['received_on' => now()->subMonths(7)->startOfMonth(), 'amount' => 240000, 'mode' => 'cheque']);
+        $dep->recalculate();
+        $t->update(['contacts' => [['name' => 'Rahul Mehta', 'designation' => 'Finance head', 'phone' => '9811100022', 'email' => 'finance@acme.example', 'cc_invoices' => true]]]);
         $offices['2-A']->changeStatus('in_process', $admin->id);
 
         // Sample logins to try each role (all must choose a new password on first sign-in).

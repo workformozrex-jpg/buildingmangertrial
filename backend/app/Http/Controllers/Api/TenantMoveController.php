@@ -31,15 +31,15 @@ class TenantMoveController extends ApiController
             'office_ids' => 'required|array|min:1',
             'office_ids.*' => 'integer|exists:offices,id',
             'move_date' => 'required|date',
-            'monthly_rent' => 'required|numeric|min:0',
-            'cam_charge' => 'nullable|numeric|min:0',
+            'monthly_rent' => 'required|integer|min:0',
+            'cam_charge' => 'nullable|integer|min:0',
             'end_date' => 'required|date|after:move_date',
             'rent_due_day' => 'nullable|integer|min:1|max:28',
             'deposit_action' => 'required|in:transfer,refund,keep',
-            'deposit_amount' => 'nullable|numeric|min:0',        // new deposit when not transferring, or a top-up target
+            'deposit_amount' => 'nullable|integer|min:0',        // new deposit when not transferring, or a top-up target
             'deductions' => 'nullable|array',
             'deductions.*.reason' => 'required|string|max:255',
-            'deductions.*.amount' => 'required|numeric|min:0',
+            'deductions.*.amount' => 'required|integer|min:0',
             'move_logins' => 'boolean',
             'note' => 'nullable|string|max:500',
         ]);
@@ -118,11 +118,16 @@ class TenantMoveController extends ApiController
                     'status' => 'adjusted',
                     'reference' => trim(($old->reference ? $old->reference . ' · ' : '') . "Transferred to {$newBuilding->name}"),
                 ]);
-                $new->deposit()->create([
-                    'amount' => $data['deposit_amount'] ?? $carried, 'received_on' => $moveDate->toDateString(), 'mode' => $old->mode,
-                    'reference' => "Transferred from {$oldBuilding->name}" . (($data['deposit_amount'] ?? $carried) > $carried ? ' + top-up' : ''),
+                $nd = $new->deposit()->create([
+                    'amount' => $data['deposit_amount'] ?? $carried, 'amount_received' => 0, 'mode' => $old->mode,
+                    'reference' => "Transferred from {$oldBuilding->name}" . (($data['deposit_amount'] ?? $carried) > $carried ? ' + top-up due' : ''),
                     'status' => 'held', 'refund_amount' => 0,
                 ]);
+                if ($carried > 0) { // the transferred part counts as received; any top-up is still to receive
+                    $nd->receipts()->create(['received_on' => $moveDate->toDateString(), 'amount' => min($carried, (float) $nd->amount),
+                        'reference' => "Transferred from {$oldBuilding->name}", 'recorded_by' => $userId]);
+                }
+                $nd->recalculate();
             } elseif ($old && $data['deposit_action'] === 'refund') {
                 $refund = max((float) $old->amount - collect($old->deductions ?? [])->sum('amount') - collect($deductions)->sum('amount'), 0);
                 $old->update(['deductions' => array_merge($old->deductions ?? [], $deductions), 'refund_amount' => $refund, 'status' => 'refunded']);
@@ -130,7 +135,7 @@ class TenantMoveController extends ApiController
                     $new->deposit()->create(['amount' => $data['deposit_amount'], 'status' => 'held', 'refund_amount' => 0]);
                 }
             } elseif (! $old && ! empty($data['deposit_amount'])) {
-                $new->deposit()->create(['amount' => $data['deposit_amount'], 'received_on' => $moveDate->toDateString(), 'status' => 'held', 'refund_amount' => 0]);
+                $new->deposit()->create(['amount' => $data['deposit_amount'], 'amount_received' => 0, 'status' => 'held', 'refund_amount' => 0]); // record receipts as they come in
             }
 
             // 6. Portal logins follow the tenant (company logins already cover every premises).

@@ -11,7 +11,7 @@ const accountFields = [
   { name: 'bank_name', label: 'Bank', half: true },
   { name: 'account_no', label: 'Account no.', half: true },
   { name: 'ifsc', label: 'IFSC', half: true },
-  { name: 'opening_balance', label: 'Opening balance (₹)', type: 'number', half: true },
+  { name: 'opening_balance', label: 'Opening balance (₹)', type: 'money', half: true },
   { name: 'opening_date', label: 'Opening balance as on', type: 'date', half: true },
   { name: 'is_default', type: 'checkbox', checkLabel: 'Default account (rent goes here unless you pick otherwise)' },
 ];
@@ -282,7 +282,7 @@ function ProfitModal({ building, lastTo, onClose, onSaved }) {
         {split.length > 0 && (
           <table className="table">
             <thead><tr><th>Partner</th><th className="num">Share</th><th className="num">Gets</th></tr></thead>
-            <tbody>{split.map((s) => <tr key={s.partner_id}><td>{s.name}</td><td className="num">{s.share_pct}%</td><td className="num">{inr(s.amount, 2)}</td></tr>)}</tbody>
+            <tbody>{split.map((s) => <tr key={s.partner_id}><td>{s.name}</td><td className="num">{s.share_pct}%</td><td className="num">{inr(s.amount)}</td></tr>)}</tbody>
           </table>
         )}
         <div className="field"><label htmlFor="pn">Note</label><input id="pn" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} placeholder="e.g. Q3 FY 2026-27" /></div>

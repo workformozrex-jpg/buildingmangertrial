@@ -61,12 +61,13 @@ class SendRentReminders extends Command
             $ok = true;
             try {
                 $mail = Mail::to($inv->tenant->email);
-                // From 15 days overdue, copy the building managers.
+                $cc = $inv->tenant->ccEmails(); // tenant's other contact persons marked "copy on invoices"
+                // From 15 days overdue, copy the building managers too.
                 if ($logType === 'overdue_15') {
-                    $managers = $inv->building->managers()->pluck('email')->all();
-                    if ($managers) {
-                        $mail->cc($managers);
-                    }
+                    $cc = array_merge($cc, $inv->building->managers()->pluck('email')->all());
+                }
+                if ($cc) {
+                    $mail->cc(array_values(array_unique($cc)));
                 }
                 $mail->send(new RentReminderMail($inv, $kind));
             } catch (\Throwable $e) {

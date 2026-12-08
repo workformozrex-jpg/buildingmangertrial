@@ -201,6 +201,9 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Tenants** | Profile + lease (dates, rent, CAM, GST, due day, invoice day, grace days, escalation, TDS, lock-in, notice). Rent records ledger with payments, electricity bills (readings × rate), security deposit with deductions and refund, lease document uploads, next rent date with reminder button. |
 | **Invoices** | Auto-generated monthly, numbered `CODE/2026-27/0001` (restarts every April). GST split CGST/SGST or IGST. PDF with amount in words and bank details. Draft → Sent → Partly paid / Paid / Overdue → Cancelled. Record payments (with TDS), one-off invoices, reminders. |
 | **Maintenance** | Bills with multiple tags, vendor (who did the work), office, GST, bills uploaded. Pay a bill in full or in **parts** — each payment says who paid it: a building bank account, or a partner from their own pocket (it goes on that partner's ledger). Status Unpaid / Partly paid / Paid, with the amount still due. Filter by tag / date / building; totals by tag. Tags editable in Settings. |
+| **Tenant contacts** | A main contact (invoices go to their email) plus any number of other contact persons (**+ Add contact person**: name, designation, phone, email). Tick **Copy on invoices** to send them a copy of invoices and reminders. |
+| **Part payments** | Rent invoices, electricity bills, maintenance bills and security deposits can all be paid in parts — two, three or more times — each with its date, mode and reference (rent, electricity and bills also record which bank account or partner got or paid the money). Statuses: Unpaid / Partly paid / Paid, with what is still due. Electricity still due goes on the next rent invoice. |
+| **Amounts** | Every money field takes whole rupees only, never negative (no paise, no minus sign), checked in the form and again on the server. Partner adjustments choose a direction instead of a minus sign. |
 | **Vendor profile** | Vendors → a vendor → **Bills & work**: every bill from every building, the work done, total billed, paid and still to pay, split by building, and who paid each bill. Pay or pay the rest from there. |
 | **Vendors & employees** | Carpenter, electrician, plumber etc. and staff, with phone, buildings served, rates, AMC dates, shift, salary (admin / accountant only), ID proof uploads (ID numbers encrypted and shown masked). |
 | **Dashboard** | Outstanding, due in 7 days, collected this month, occupancy, maintenance, deposits held; upcoming rent grouped Overdue / Today / 7 days / 30 days; invoice list; 12-month collections chart; spend by tag; leases ending in 90 days; AMCs and documents expiring. |
@@ -265,6 +268,8 @@ PUT    /buildings/{id}/partners   (partners: [{partner_id, share_pct}], total 10
 GET    /buildings/{id}/money-sources   POST /buildings/{id}/bank-accounts   PUT|DELETE /bank-accounts/{id}
 GET    /buildings/{id}/ledger?from=&to=   POST /buildings/{id}/partner-entries (paid_in|payout|adjustment)   DELETE /partner-entries/{id}
 GET    /buildings/{id}/profit-preview?from=&to=   POST /buildings/{id}/profit-runs   DELETE /profit-runs/{id}
+POST   /electricity-bills/{id}/payments   DELETE /electricity-payments/{id}
+POST   /tenants/{id}/deposit/receipts      DELETE /deposit-receipts/{id}
 POST   /expenses/{id}/payments (amount, paid_on, mode, bank_account_id | partner_id)   DELETE /expense-payments/{id}
 GET    /contacts/{id}   (a vendor also returns bills, bill_totals and by_building)
 (rent payments and bill payments take bank_account_id OR partner_id; blank = the building's default account)

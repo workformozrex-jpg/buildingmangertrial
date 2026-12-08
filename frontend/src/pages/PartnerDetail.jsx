@@ -95,9 +95,9 @@ export default function PartnerDetail() {
                   {!building && <td>{r.building}</td>}
                   <td><span className={`kind kind-${r.kind}`}>{ENTRY_LABEL[r.kind]}</span></td>
                   <td>{r.description}</td>
-                  <td className="num">{r.debit ? inr(r.debit, 2) : ''}</td>
-                  <td className="num">{r.credit ? inr(r.credit, 2) : ''}</td>
-                  <td className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance, 2)}</td>
+                  <td className="num">{r.debit ? inr(r.debit) : ''}</td>
+                  <td className="num">{r.credit ? inr(r.credit) : ''}</td>
+                  <td className={`num ${r.balance < 0 ? 'bad' : ''}`}>{inr(r.balance)}</td>
                   <td className="row-actions">{can.correct && r.deletable && <button className="btn small ghost danger-text" onClick={() => setDeleting(r.ref_id)}>Delete</button>}</td>
                 </tr>
               ))}

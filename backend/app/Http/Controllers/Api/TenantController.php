@@ -18,7 +18,7 @@ class TenantController extends ApiController
             ->when($request->building_id, fn ($q, $b) => $q->where('building_id', $b))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->company_id, fn ($q, $c) => $q->where('company_id', $c))
-            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('contact_person', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")))
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('contact_person', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")->orWhere('contacts', 'like', "%{$s}%")))
             ->orderBy('name')
             ->get()
             ->map(function (Tenant $t) {
@@ -45,7 +45,16 @@ class TenantController extends ApiController
             Office::whereIn('id', $data['office_ids'])->get()->each(fn (Office $o) => $o->changeStatus($status, $request->user()->id));
 
             if (! empty($data['deposit']['amount'])) {
-                $tenant->deposit()->create($data['deposit'] + ['status' => 'held']);
+                $dep = $data['deposit'];
+                $now = $dep['received_now'] ?? (! empty($dep['received_on']) ? $dep['amount'] : 0);
+                abort_if($now > $dep['amount'], 422, 'Deposit received now cannot be more than the deposit.');
+                unset($dep['received_now']);
+                $deposit = $tenant->deposit()->create($dep + ['status' => 'held', 'amount_received' => 0]);
+                if ($now > 0) {
+                    $deposit->receipts()->create(['received_on' => $dep['received_on'] ?? now()->toDateString(), 'amount' => $now,
+                        'mode' => $dep['mode'] ?? null, 'reference' => $dep['reference'] ?? null, 'recorded_by' => $request->user()->id]);
+                }
+                $deposit->recalculate();
             }
 
             return $tenant;
@@ -137,6 +146,12 @@ class TenantController extends ApiController
             'contact_person' => 'required|string|max:255',
             'email' => 'required|email',
             'phone' => 'required|string|max:20',
+            'contacts' => 'nullable|array|max:20',
+            'contacts.*.name' => 'required|string|max:255',
+            'contacts.*.designation' => 'nullable|string|max:100',
+            'contacts.*.phone' => 'nullable|string|max:20',
+            'contacts.*.email' => 'nullable|email|max:255',
+            'contacts.*.cc_invoices' => 'boolean',
             'billing_address' => 'required|string|max:500',
             'gstin' => 'nullable|string|max:20',
             'pan' => 'nullable|string|max:10',
@@ -148,8 +163,8 @@ class TenantController extends ApiController
             'lease.end_date' => 'required|date|after:lease.start_date',
             'lease.move_out_date' => 'nullable|date',
             'lease.lock_in_months' => 'nullable|integer|min:0',
-            'lease.monthly_rent' => 'required|numeric|min:0',
-            'lease.cam_charge' => 'nullable|numeric|min:0',
+            'lease.monthly_rent' => 'required|integer|min:0',
+            'lease.cam_charge' => 'nullable|integer|min:0',
             'lease.gst_rate' => 'required|numeric|min:0|max:28',
             'lease.rent_due_day' => 'required|integer|min:1|max:28',
             'lease.invoice_day' => 'nullable|integer|min:1|max:28',
@@ -161,7 +176,8 @@ class TenantController extends ApiController
             'lease.tds_pct' => 'nullable|numeric|min:0|max:30',
             'lease.notice_months' => 'nullable|integer|min:0',
             'lease.status' => 'nullable|in:draft,active,ended',
-            'deposit.amount' => 'nullable|numeric|min:0',
+            'deposit.amount' => 'nullable|integer|min:0',
+            'deposit.received_now' => 'nullable|integer|min:0',
             'deposit.received_on' => 'nullable|date',
             'deposit.mode' => 'nullable|in:cash,bank,upi,cheque',
             'deposit.reference' => 'nullable|string|max:100',
@@ -170,6 +186,10 @@ class TenantController extends ApiController
         // Drop empty optional lease fields so database defaults apply (these two may be cleared).
         $data['lease'] = array_filter($data['lease'], fn ($v, $k) => $v !== null || in_array($k, ['invoice_day', 'move_out_date'], true), ARRAY_FILTER_USE_BOTH);
         $data['office_ids'] = array_map('intval', $data['office_ids']);
+        $data['contacts'] = collect($data['contacts'] ?? [])->map(fn ($c) => [
+            'name' => trim($c['name']), 'designation' => $c['designation'] ?? null, 'phone' => $c['phone'] ?? null,
+            'email' => $c['email'] ?? null, 'cc_invoices' => (bool) ($c['cc_invoices'] ?? false),
+        ])->filter(fn ($c) => $c['name'] !== '')->values()->all();
 
         return $data;
     }

@@ -135,6 +135,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invoices/{invoice}/remind', [InvoiceController::class, 'remind']);
         Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'storePayment']);
         Route::put('/tenants/{tenant}/deposit', [TenantRecordsController::class, 'saveDeposit']);
+        Route::post('/tenants/{tenant}/deposit/receipts', [TenantRecordsController::class, 'storeDepositReceipt']);
+        Route::post('/electricity-bills/{bill}/payments', [TenantRecordsController::class, 'storeElectricityPayment']);
 
         Route::post('/expenses', [ExpenseController::class, 'store']);
         Route::put('/expenses/{expense}', [ExpenseController::class, 'update']);
@@ -150,6 +152,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invoices/{invoice}/cancel', [InvoiceController::class, 'cancel']);
         Route::delete('/payments/{payment}', [InvoiceController::class, 'destroyPayment']);
         Route::delete('/expense-payments/{payment}', [ExpenseController::class, 'destroyPayment']);
+        Route::delete('/electricity-payments/{payment}', [TenantRecordsController::class, 'destroyElectricityPayment']);
+        Route::delete('/deposit-receipts/{receipt}', [TenantRecordsController::class, 'destroyDepositReceipt']);
         Route::post('/invoices/generate', [InvoiceController::class, 'generate']);
     });
 

@@ -13,7 +13,7 @@ export function BillPayModal({ bill, onClose, onSaved }) {
   return (
     <FormModal title={`Pay bill — ${bill.description}`} submitText="Save payment"
       fields={[
-        { name: 'amount', label: 'Amount paid now (₹)', type: 'number', required: true, half: true, help: `Due ${inr(due, 2)} of ${inr(bill.total, 2)}. Less than this is a part payment.` },
+        { name: 'amount', label: 'Amount paid now (₹)', type: 'money', required: true, half: true, min: 1, max: Number(bill.balance), help: `Due ${inr(due)} of ${inr(bill.total)}. Less than this is a part payment.` },
         { name: 'paid_on', label: 'Date', type: 'date', required: true, half: true },
         { name: 'mode', label: 'Mode', type: 'select', half: true, options: PAYMENT_MODES },
         { name: 'reference', label: 'Reference (UTR / cheque no.)', half: true },
@@ -40,9 +40,9 @@ export function BillPaymentsModal({ bill, onClose, onChanged, onPay }) {
   return (
     <Modal title={`Payments — ${bill.description}`} onClose={onClose}>
       <div className="calc">
-        <div><span>Bill total</span><span>{inr(bill.total, 2)}</span></div>
-        <div><span>Paid</span><span>{inr(bill.amount_paid, 2)}</span></div>
-        <div className="total"><span>Still due</span><span className={Number(bill.balance) > 0 ? 'bad' : ''}>{inr(bill.balance, 2)}</span></div>
+        <div><span>Bill total</span><span>{inr(bill.total)}</span></div>
+        <div><span>Paid</span><span>{inr(bill.amount_paid)}</span></div>
+        <div className="total"><span>Still due</span><span className={Number(bill.balance) > 0 ? 'bad' : ''}>{inr(bill.balance)}</span></div>
       </div>
       {!bill.payments?.length ? <p className="muted">No payments yet.</p> : (
         <table className="table">
@@ -51,7 +51,7 @@ export function BillPaymentsModal({ bill, onClose, onChanged, onPay }) {
             {bill.payments.map((p) => (
               <tr key={p.id}>
                 <td>{fmtDate(p.paid_on)}</td><td>{viaText(p)}</td><td>{p.mode || '—'}{p.reference ? ` · ${p.reference}` : ''}</td>
-                <td className="num">{inr(p.amount, 2)}</td>
+                <td className="num">{inr(p.amount)}</td>
                 <td>{can.correct && <button className="btn small ghost danger-text" onClick={() => remove(p)}>Delete</button>}</td>
               </tr>
             ))}

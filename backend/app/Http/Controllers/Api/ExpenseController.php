@@ -41,7 +41,7 @@ class ExpenseController extends ApiController
         $data = $this->validated($request);
         $this->ensureBuilding($request, $data['building_id']);
         $pay = $request->validate([
-            'paid_now' => 'nullable|numeric|min:0',
+            'paid_now' => 'nullable|integer|min:0',
             'paid_on' => 'nullable|date',
             'reference' => 'nullable|string|max:100',
         ]);
@@ -92,7 +92,7 @@ class ExpenseController extends ApiController
     {
         $this->ensureBuilding($request, $expense->building_id);
         $data = $request->validate([
-            'amount' => 'required|numeric|gt:0',
+            'amount' => 'required|integer|gt:0',
             'paid_on' => 'required|date',
             'mode' => 'nullable|in:cash,bank,upi,cheque',
             'bank_account_id' => 'nullable|integer',
@@ -148,8 +148,8 @@ class ExpenseController extends ApiController
             'vendor_id' => 'nullable|exists:contacts,id',
             'expense_date' => 'required|date',
             'description' => 'required|string|max:255',
-            'amount' => 'required|numeric|min:0',
-            'gst_amount' => 'nullable|numeric|min:0',
+            'amount' => 'required|integer|min:0',
+            'gst_amount' => 'nullable|integer|min:0',
             'payment_status' => 'required|in:paid,unpaid,partly_paid',
             'payment_mode' => 'nullable|in:cash,bank,upi,cheque',
             'tag_ids' => 'required|array|min:1',

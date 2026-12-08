@@ -101,7 +101,7 @@ class BuildingFinanceController extends ApiController
     {
         $this->ensureBuilding($request, $account->building_id);
         $used = Payment::where('bank_account_id', $account->id)->exists()
-            || \App\Models\ExpensePayment::where('bank_account_id', $account->id)->exists()
+            || \App\Models\ExpensePayment::where('bank_account_id', $account->id)->exists() || \App\Models\ElectricityPayment::where('bank_account_id', $account->id)->exists()
             || PartnerEntry::where('bank_account_id', $account->id)->exists();
         abort_if($used, 422, 'Money is recorded against this account, so it cannot be deleted.');
         $account->delete();
@@ -116,7 +116,7 @@ class BuildingFinanceController extends ApiController
             'bank_name' => 'nullable|string|max:100',
             'account_no' => 'nullable|string|max:40',
             'ifsc' => 'nullable|string|max:20',
-            'opening_balance' => 'nullable|numeric',
+            'opening_balance' => 'nullable|integer|min:0',
             'opening_date' => 'nullable|date',
             'is_default' => 'boolean',
         ]) + ['opening_balance' => 0];
@@ -132,7 +132,8 @@ class BuildingFinanceController extends ApiController
             'partner_id' => 'required|exists:partners,id',
             'type' => 'required|in:paid_in,payout,adjustment',
             'entry_date' => 'required|date',
-            'amount' => 'required|numeric|not_in:0',
+            'amount' => 'required|integer|min:1',
+            'direction' => 'required_if:type,adjustment|nullable|in:credit,debit',
             'bank_account_id' => 'nullable|exists:bank_accounts,id',
             'mode' => 'nullable|in:cash,bank,upi,cheque',
             'reference' => 'nullable|string|max:100',
@@ -142,11 +143,12 @@ class BuildingFinanceController extends ApiController
         if (! empty($data['bank_account_id'])) {
             abort_unless(BankAccount::where('id', $data['bank_account_id'])->where('building_id', $building->id)->exists(), 422, 'That bank account belongs to another building.');
         }
-        if ($data['type'] !== 'adjustment') {
-            abort_if($data['amount'] < 0, 422, 'Amount must be more than zero.');
-        } else {
+        if ($data['type'] === 'adjustment') {
+            // Amounts are always entered as positive; the direction decides the sign on the ledger.
             $data['bank_account_id'] = null;
+            $data['amount'] = $data['direction'] === 'debit' ? -$data['amount'] : $data['amount'];
         }
+        unset($data['direction']);
 
         $entry = PartnerEntry::create($data + ['building_id' => $building->id, 'created_by' => $request->user()->id]);
 
@@ -179,7 +181,7 @@ class BuildingFinanceController extends ApiController
         $data = $request->validate([
             'period_from' => 'required|date',
             'period_to' => 'required|date|after_or_equal:period_from',
-            'profit' => 'required|numeric',
+            'profit' => 'required|integer',
             'notes' => 'nullable|string|max:500',
         ]);
         $building->load('partners');

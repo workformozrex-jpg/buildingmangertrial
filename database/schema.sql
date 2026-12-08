@@ -490,6 +490,43 @@ CREATE TABLE expense_payments (
   FOREIGN KEY (recorded_by)     REFERENCES users(id)         ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- More contact persons per tenant; electricity bills and security deposits paid in parts
+ALTER TABLE tenants ADD COLUMN contacts JSON NULL AFTER email;   -- [{name, designation, phone, email, cc_invoices}]
+ALTER TABLE electricity_bills
+  ADD COLUMN amount_paid DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount,
+  MODIFY status ENUM('unpaid','partly_paid','invoiced','paid') NOT NULL DEFAULT 'unpaid';
+CREATE TABLE electricity_payments (
+  id                  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  electricity_bill_id BIGINT UNSIGNED NOT NULL,
+  paid_on             DATE NOT NULL,
+  amount              DECIMAL(12,2) NOT NULL,
+  mode                ENUM('cash','bank','upi','cheque') NULL,
+  bank_account_id     BIGINT UNSIGNED NULL,
+  partner_id          BIGINT UNSIGNED NULL,
+  reference           VARCHAR(100) NULL,
+  recorded_by         BIGINT UNSIGNED NULL,
+  created_at          TIMESTAMP NULL,
+  updated_at          TIMESTAMP NULL,
+  FOREIGN KEY (electricity_bill_id) REFERENCES electricity_bills(id) ON DELETE CASCADE,
+  FOREIGN KEY (bank_account_id)     REFERENCES bank_accounts(id)     ON DELETE SET NULL,
+  FOREIGN KEY (partner_id)          REFERENCES partners(id)          ON DELETE SET NULL,
+  FOREIGN KEY (recorded_by)         REFERENCES users(id)             ON DELETE SET NULL
+) ENGINE=InnoDB;
+ALTER TABLE security_deposits ADD COLUMN amount_received DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount;
+CREATE TABLE deposit_receipts (
+  id                  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  security_deposit_id BIGINT UNSIGNED NOT NULL,
+  received_on         DATE NOT NULL,
+  amount              DECIMAL(12,2) NOT NULL,
+  mode                ENUM('cash','bank','upi','cheque') NULL,
+  reference           VARCHAR(100) NULL,
+  recorded_by         BIGINT UNSIGNED NULL,
+  created_at          TIMESTAMP NULL,
+  updated_at          TIMESTAMP NULL,
+  FOREIGN KEY (security_deposit_id) REFERENCES security_deposits(id) ON DELETE CASCADE,
+  FOREIGN KEY (recorded_by)         REFERENCES users(id)             ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE profit_runs (                 -- profit of a period split between partners by share
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   building_id BIGINT UNSIGNED NOT NULL,

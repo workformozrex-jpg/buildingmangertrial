@@ -42,8 +42,8 @@ export default function MoveTenant({ tenant, onClose }) {
       },
       { name: 'move_date', label: 'Move date (first day in the new office)', type: 'date', required: true, half: true, help: 'The old lease ends the day before.' },
       { name: 'end_date', label: 'New lease end', type: 'date', required: true, half: true },
-      { name: 'monthly_rent', label: 'New monthly rent (₹)', type: 'number', required: true, half: true, help: asking ? `Asking rent of chosen offices: ${inr(asking)}` : '' },
-      { name: 'cam_charge', label: 'New CAM (₹ / month)', type: 'number', half: true },
+      { name: 'monthly_rent', label: 'New monthly rent (₹)', type: 'money', required: true, half: true, help: asking ? `Asking rent of chosen offices: ${inr(asking)}` : '' },
+      { name: 'cam_charge', label: 'New CAM (₹ / month)', type: 'money', half: true },
       { section: 'Security deposit' },
       {
         name: 'deposit_action', label: dep ? `Current deposit held: ${inr(held)}` : 'No deposit recorded on the old tenancy', type: 'select', required: true,
@@ -54,7 +54,7 @@ export default function MoveTenant({ tenant, onClose }) {
         ] : [{ value: 'keep', label: 'Record a new deposit below (optional)' }],
       },
       {
-        name: 'deposit_amount', label: v.deposit_action === 'transfer' ? 'New deposit amount (₹, blank = carry over)' : 'New deposit amount (₹)', type: 'number', half: true,
+        name: 'deposit_amount', label: v.deposit_action === 'transfer' ? 'New deposit amount (₹, blank = carry over)' : 'New deposit amount (₹)', type: 'money', half: true,
         help: v.deposit_action === 'transfer' ? `Carried over: ${inr(Math.max(held - deductions, 0))}` : '',
       },
       { section: 'Portal' },

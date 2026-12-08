@@ -158,6 +158,15 @@ export function Field({ f, values, setValues, error }) {
         <input type="checkbox" checked={!!v} onChange={(e) => onChange(e.target.checked)} /> {f.checkLabel || f.label}
       </label>
     );
+  } else if (f.type === 'money') {
+    // Whole rupees only, never negative: no minus sign, decimal point or exponent.
+    input = (
+      <input id={id} type="number" inputMode="numeric" step="1" min={f.min ?? 0} value={wholeRupees(v) ?? ''} required={f.required} placeholder={f.placeholder}
+        onKeyDown={(e) => { if (['-', '+', '.', ',', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+        onPaste={(e) => { const t = e.clipboardData.getData('text').replace(/[₹,\s]/g, ''); if (!/^\d+$/.test(t)) { e.preventDefault(); } }}
+        onWheel={(e) => e.currentTarget.blur()}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />
+    );
   } else {
     input = (
       <input id={id} type={f.type || 'text'} value={v ?? ''} required={f.required} step={f.type === 'number' ? f.step || 'any' : undefined}
@@ -180,6 +189,34 @@ export function Field({ f, values, setValues, error }) {
  * fields: [{ name, label, type, options, required, half, help, section }]
  * onSubmit(values) → promise; validation errors from Laravel are shown under each field.
  */
+/** "9600.00" from the server → "9600"; anything else unchanged. */
+function wholeRupees(v) {
+  if (v === null || v === undefined) return v;
+  const s = String(v).trim();
+  return /^\d+\.0+$/.test(s) ? s.replace(/\.0+$/, '') : v;
+}
+
+/** Same values with whole-rupee amounts tidied (9600.00 → 9600). */
+export function tidyMoney(fields, values) {
+  let out = values;
+  for (const f of fields) if (f.type === 'money') { const v = get(out, f.name); const w = wholeRupees(v); if (w !== v) out = set(out, f.name, w); }
+  return out;
+}
+
+/** Problems with whole-rupee amount fields, by field name. */
+export function moneyErrors(fields, values) {
+  const out = {};
+  for (const f of fields) {
+    if (f.type !== 'money') continue;
+    const v = wholeRupees(get(values, f.name));
+    if (v === null || v === undefined || v === '') continue;
+    if (!/^\d+$/.test(String(v).trim())) out[f.name] = 'Enter a whole number of rupees (no paise, no minus).';
+    else if (f.min && Number(v) < f.min) out[f.name] = `Must be at least ₹${f.min}.`;
+    else if (f.max != null && Number(v) > f.max) out[f.name] = `Cannot be more than ₹${Number(f.max).toLocaleString('en-IN')}.`;
+  }
+  return out;
+}
+
 export function FormModal({ title, fields, initial, onSubmit, onClose, submitText = 'Save', wide, children }) {
   const [values, setValues] = useState(initial || {});
   const [errors, setErrors] = useState({});
@@ -189,12 +226,15 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitTex
 
   async function submit(e) {
     e.preventDefault();
+    const bad = moneyErrors(visible, values);
+    if (Object.keys(bad).length) { setErrors(bad); setMsg('Please fix the amounts marked in red.'); return; }
+    const clean = tidyMoney(visible, values);
     setBusy(true);
     setErrors({});
     setMsg('');
     try {
       // onSubmit may return false to keep the form open (e.g. when it shows a follow-up screen itself).
-      if ((await onSubmit(values)) !== false) onClose();
+      if ((await onSubmit(clean)) !== false) onClose();
     } catch (err) {
       setErrors(fieldErrors(err));
       setMsg(errorMessage(err));
@@ -208,6 +248,7 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitTex
       <form onSubmit={submit} className="form">
         {visible.map((f) =>
           f.section ? <h3 key={f.section} className="form-section">{f.section}</h3>
+            : f.type === 'custom' ? <div key={f.name} className="field">{f.render(values, setValues)}</div>
             : <Field key={f.name} f={f} values={values} setValues={setValues} error={errors[f.name]} />,
         )}
         {children && children(values, setValues)}

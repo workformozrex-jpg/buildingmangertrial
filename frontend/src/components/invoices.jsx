@@ -95,8 +95,8 @@ export function PaymentModal({ invoice, onClose, onSaved }) {
   const tdsPct = Number(invoice.lease?.tds_pct ?? 10);
   const taxable = Number(invoice.subtotal || 0);
   const fields = [
-    { name: 'amount', label: 'Amount received (₹)', type: 'number', required: true, half: true, help: `Balance ${inr(invoice.balance)}. Less than this is a part payment; the rest stays due.` },
-    { name: 'tds_amount', label: 'TDS deducted (₹)', type: 'number', half: true, help: `${tdsPct}% of rent before GST ≈ ${inr(taxable * tdsPct / 100)}` },
+    { name: 'amount', label: 'Amount received (₹)', type: 'money', required: true, half: true, help: `Balance ${inr(invoice.balance)}. Less than this is a part payment; the rest stays due.` },
+    { name: 'tds_amount', label: 'TDS deducted (₹)', type: 'money', half: true, help: `${tdsPct}% of rent before GST ≈ ${inr(taxable * tdsPct / 100)}` },
     { name: 'paid_on', label: 'Payment date', type: 'date', required: true, half: true },
     { name: 'mode', label: 'Mode', type: 'select', options: PAYMENT_MODES, required: true, half: true },
     sourceField(sources, { label: 'Received into' }),

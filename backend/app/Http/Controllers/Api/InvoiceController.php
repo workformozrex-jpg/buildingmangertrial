@@ -56,7 +56,7 @@ class InvoiceController extends ApiController
             'lines' => 'required|array|min:1',
             'lines.*.type' => 'required|in:rent,cam,electricity,late_fee,other',
             'lines.*.description' => 'required|string|max:255',
-            'lines.*.amount' => 'required|numeric|min:0',
+            'lines.*.amount' => 'required|integer|min:0',
             'lines.*.gst_rate' => 'nullable|numeric|min:0|max:28',
         ]);
         $this->ensureBuilding($request, Tenant::findOrFail($data['tenant_id'])->building_id);
@@ -106,7 +106,7 @@ class InvoiceController extends ApiController
         $kind = $invoice->due_date->isPast() && ! $invoice->due_date->isToday() ? 'overdue' : ($invoice->due_date->isToday() ? 'due_today' : 'upcoming');
 
         try {
-            Mail::to($invoice->tenant->email)->send(new RentReminderMail($invoice, $kind));
+            Mail::to($invoice->tenant->email)->cc($invoice->tenant->ccEmails())->send(new RentReminderMail($invoice, $kind));
             $ok = true;
         } catch (\Throwable $e) {
             report($e);
@@ -122,8 +122,8 @@ class InvoiceController extends ApiController
         $this->ensureBuilding($request, $invoice->building_id);
         abort_if($invoice->status === 'cancelled', 422, 'Invoice is cancelled.');
         $data = $request->validate([
-            'amount' => 'required|numeric|min:0',
-            'tds_amount' => 'nullable|numeric|min:0',
+            'amount' => 'required|integer|min:0',
+            'tds_amount' => 'nullable|integer|min:0',
             'paid_on' => 'required|date',
             'mode' => 'required|in:cash,bank,upi,cheque',
             'bank_account_id' => 'nullable|integer',

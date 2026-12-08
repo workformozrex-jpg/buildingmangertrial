@@ -9,11 +9,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Tenant extends BaseModel
 {
     protected $fillable = [
-        'building_id', 'company_id', 'moved_from_tenant_id', 'name', 'contact_person', 'email', 'phone', 'billing_address',
+        'building_id', 'company_id', 'moved_from_tenant_id', 'name', 'contact_person', 'email', 'phone', 'contacts', 'billing_address',
         'gstin', 'pan', 'is_interstate', 'status',
     ];
 
-    protected $casts = ['is_interstate' => 'boolean'];
+    protected $casts = ['is_interstate' => 'boolean', 'contacts' => 'array'];
+
+    /** Emails of extra contact persons who should get a copy of invoices and reminders. */
+    public function ccEmails(): array
+    {
+        return collect($this->contacts ?? [])
+            ->filter(fn ($c) => ! empty($c['cc_invoices']) && ! empty($c['email']))
+            ->pluck('email')->reject(fn ($e) => strcasecmp($e, (string) $this->email) === 0)
+            ->unique()->values()->all();
+    }
 
     public function building(): BelongsTo
     {
@@ -92,8 +101,8 @@ class Tenant extends BaseModel
             'movedFrom:id,name,building_id', 'movedFrom.building:id,name',
             'lease.offices:id,unit_no,floor,carpet_area,meter_no',
             'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments'),
-            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no'),
-            'deposit',
+            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no', 'payments.bankAccount:id,name', 'payments.partner:id,name'),
+            'deposit.receipts',
             'documents' => fn ($q) => $q->orderByDesc('created_at'),
         ]);
 

@@ -100,12 +100,14 @@ class InvoiceService
 
         $elecBills = collect();
         if ($building->bill_electricity_with_rent) {
-            $elecBills = ElectricityBill::where('tenant_id', $tenant->id)->where('status', 'unpaid')->whereNull('invoice_id')->get();
+            // Unpaid and part-paid electricity bills: only what is still due goes on the rent invoice.
+            $elecBills = ElectricityBill::where('tenant_id', $tenant->id)->whereIn('status', ['unpaid', 'partly_paid'])->whereNull('invoice_id')->get();
             foreach ($elecBills as $bill) {
+                $part = (float) $bill->amount_paid > 0 ? ' (balance after Rs. ' . number_format((float) $bill->amount_paid) . ' paid)' : '';
                 $lines[] = [
                     'type' => 'electricity',
-                    'description' => 'Electricity ' . $bill->billing_month->format('M Y') . " — {$bill->units} units @ Rs. {$bill->rate}",
-                    'amount' => (float) $bill->amount,
+                    'description' => 'Electricity ' . $bill->billing_month->format('M Y') . " — {$bill->units} units @ Rs. {$bill->rate}{$part}",
+                    'amount' => $bill->balance,
                     'gst_rate' => 0,
                     'sac_code' => '996912',
                 ];
@@ -200,7 +202,7 @@ class InvoiceService
     {
         $invoice->loadMissing('tenant');
         try {
-            Mail::to($invoice->tenant->email)->send(new InvoiceMail($invoice));
+            Mail::to($invoice->tenant->email)->cc($invoice->tenant->ccEmails())->send(new InvoiceMail($invoice));
             $ok = true;
         } catch (\Throwable $e) {
             report($e);
@@ -254,7 +256,11 @@ class InvoiceService
         $invoice->status = 'cancelled';
         $invoice->balance = 0;
         $invoice->save();
-        ElectricityBill::where('invoice_id', $invoice->id)->update(['status' => 'unpaid', 'invoice_id' => null]);
+        $bills = ElectricityBill::where('invoice_id', $invoice->id)->get();
+        foreach ($bills as $bill) {
+            $bill->update(['status' => 'unpaid', 'invoice_id' => null, 'paid_on' => null]);
+            $bill->recalculate(); // part payments made before invoicing still count
+        }
 
         return $invoice;
     }

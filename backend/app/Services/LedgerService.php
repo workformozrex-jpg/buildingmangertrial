@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BankAccount;
 use App\Models\Building;
 use App\Models\Expense;
+use App\Models\ElectricityPayment;
 use App\Models\ExpensePayment;
 use App\Models\Partner;
 use App\Models\PartnerEntry;
@@ -39,7 +40,7 @@ class LedgerService
 
         $inPeriod = $rows->filter(fn ($r) => (! $from || $r['date'] >= $from) && (! $to || $r['date'] <= $to))->values();
 
-        $income = $inPeriod->where('kind', 'rent')->sum('in');
+        $income = $inPeriod->whereIn('kind', ['rent', 'electricity'])->sum('in');
         $expenses = $inPeriod->where('kind', 'expense')->sum('out');
 
         return [
@@ -53,14 +54,14 @@ class LedgerService
                 'payouts' => round($inPeriod->where('kind', 'payout')->sum('out'), 2),
             ],
             'all_time' => [
-                'income' => round($rows->where('kind', 'rent')->sum('in'), 2),
+                'income' => round($rows->whereIn('kind', ['rent', 'electricity'])->sum('in'), 2),
                 'expenses' => round($rows->where('kind', 'expense')->sum('out'), 2),
                 'distributed' => round((float) ProfitRun::where('building_id', $building->id)->sum('profit'), 2),
             ],
             'accounts' => $this->accountBalances($building),
             'partners' => $this->partnerBalances($building),
             'unassigned' => round(
-                $rows->where('kind', 'rent')->whereNull('bank_account_id')->whereNull('partner_id')->sum('in')
+                $rows->whereIn('kind', ['rent', 'electricity'])->whereNull('bank_account_id')->whereNull('partner_id')->sum('in')
                 - $rows->where('kind', 'expense')->whereNull('bank_account_id')->whereNull('partner_id')->sum('out'), 2),
             'bills_due' => round((float) Expense::where('building_id', $building->id)->where('payment_status', '!=', 'paid')->sum(DB::raw('amount + gst_amount - amount_paid')), 2),
             'opening_total' => round($opening, 2),
@@ -82,6 +83,18 @@ class LedgerService
         foreach ($payments as $p) {
             $rows->push($this->row($p->paid_on->format('Y-m-d'), 'rent', 'Rent received — '.($p->invoice->tenant->name ?? 'Tenant').' · '.$p->invoice->invoice_no,
                 (float) $p->amount, 0, $p->bank_account_id, $p->partner_id, $p->bankAccount?->name, $p->partner?->name, 'payment', $p->id, $p->mode, $p->invoice_id));
+        }
+
+        // Electricity paid directly (not through a rent invoice)
+        $elec = ElectricityPayment::query()
+            ->join('electricity_bills', 'electricity_bills.id', '=', 'electricity_payments.electricity_bill_id')
+            ->join('tenants', 'tenants.id', '=', 'electricity_bills.tenant_id')
+            ->where('tenants.building_id', $buildingId)
+            ->with(['bill:id,tenant_id,billing_month,amount', 'bill.tenant:id,name', 'bankAccount:id,name', 'partner:id,name'])
+            ->select('electricity_payments.*')->get();
+        foreach ($elec as $x) {
+            $rows->push($this->row($x->paid_on->format('Y-m-d'), 'electricity', 'Electricity received — '.($x->bill->tenant->name ?? 'Tenant').' · '.$x->bill->billing_month->format('M Y'),
+                (float) $x->amount, 0, $x->bank_account_id, $x->partner_id, $x->bankAccount?->name, $x->partner?->name, 'electricity_payment', $x->id, $x->mode));
         }
 
         $expPays = ExpensePayment::query()
@@ -134,6 +147,7 @@ class LedgerService
     {
         $ids = $building->bankAccounts->pluck('id');
         $in = Payment::whereIn('bank_account_id', $ids)->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
+        $elecIn = ElectricityPayment::whereIn('bank_account_id', $ids)->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
         $out = ExpensePayment::whereIn('bank_account_id', $ids)->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
         $paidIn = PartnerEntry::whereIn('bank_account_id', $ids)->where('type', 'paid_in')->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
         $payouts = PartnerEntry::whereIn('bank_account_id', $ids)->where('type', 'payout')->groupBy('bank_account_id')->selectRaw('bank_account_id, SUM(amount) s')->pluck('s', 'bank_account_id');
@@ -147,7 +161,7 @@ class LedgerService
             'is_default' => $a->is_default,
             'opening_balance' => (float) $a->opening_balance,
             'opening_date' => $a->opening_date?->format('Y-m-d'),
-            'balance' => round((float) $a->opening_balance + (float) ($in[$a->id] ?? 0) + (float) ($paidIn[$a->id] ?? 0)
+            'balance' => round((float) $a->opening_balance + (float) ($in[$a->id] ?? 0) + (float) ($elecIn[$a->id] ?? 0) + (float) ($paidIn[$a->id] ?? 0)
                 - (float) ($out[$a->id] ?? 0) - (float) ($payouts[$a->id] ?? 0), 2),
         ])->values()->all();
     }
@@ -172,6 +186,10 @@ class LedgerService
         $took = (float) Payment::where('payments.partner_id', $partnerId)
             ->when($buildingId, fn ($q) => $q->join('invoices', 'invoices.id', '=', 'payments.invoice_id')->where('invoices.building_id', $buildingId))
             ->sum('payments.amount');
+        $took += (float) ElectricityPayment::where('electricity_payments.partner_id', $partnerId)
+            ->when($buildingId, fn ($q) => $q->join('electricity_bills', 'electricity_bills.id', '=', 'electricity_payments.electricity_bill_id')
+                ->join('tenants', 'tenants.id', '=', 'electricity_bills.tenant_id')->where('tenants.building_id', $buildingId))
+            ->sum('electricity_payments.amount');
         $paidExp = (float) ExpensePayment::where('expense_payments.partner_id', $partnerId)
             ->when($buildingId, fn ($q) => $q->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')->where('expenses.building_id', $buildingId))
             ->sum('expense_payments.amount');
@@ -209,6 +227,18 @@ class LedgerService
             $rows->push(['date' => $p->paid_on->format('Y-m-d'), 'building_id' => (int) $p->b_id, 'kind' => 'rent_taken',
                 'description' => 'Took rent from '.($p->invoice->tenant->name ?? 'tenant').' · '.$p->invoice->invoice_no,
                 'debit' => (float) $p->amount, 'credit' => 0.0, 'ref_type' => 'payment', 'ref_id' => $p->id]);
+        }
+
+        $elec = ElectricityPayment::query()
+            ->join('electricity_bills', 'electricity_bills.id', '=', 'electricity_payments.electricity_bill_id')
+            ->join('tenants', 'tenants.id', '=', 'electricity_bills.tenant_id')
+            ->where('electricity_payments.partner_id', $partner->id)->whereIn('tenants.building_id', $ids)
+            ->with(['bill:id,tenant_id,billing_month', 'bill.tenant:id,name'])
+            ->select('electricity_payments.*', 'tenants.building_id as b_id')->get();
+        foreach ($elec as $x) {
+            $rows->push(['date' => $x->paid_on->format('Y-m-d'), 'building_id' => (int) $x->b_id, 'kind' => 'rent_taken',
+                'description' => 'Took electricity payment from '.($x->bill->tenant->name ?? 'tenant').' · '.$x->bill->billing_month->format('M Y'),
+                'debit' => (float) $x->amount, 'credit' => 0.0, 'ref_type' => 'electricity_payment', 'ref_id' => $x->id]);
         }
 
         $expPays = ExpensePayment::query()->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
@@ -258,6 +288,9 @@ class LedgerService
         $income = (float) Payment::join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->where('invoices.building_id', $building->id)
             ->whereBetween('payments.paid_on', [$from, $to])->sum('payments.amount');
+        $income += (float) ElectricityPayment::join('electricity_bills', 'electricity_bills.id', '=', 'electricity_payments.electricity_bill_id')
+            ->join('tenants', 'tenants.id', '=', 'electricity_bills.tenant_id')->where('tenants.building_id', $building->id)
+            ->whereBetween('electricity_payments.paid_on', [$from, $to])->sum('electricity_payments.amount');
         $expenses = (float) ExpensePayment::join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
             ->where('expenses.building_id', $building->id)
             ->whereBetween('expense_payments.paid_on', [$from, $to])->sum('expense_payments.amount');

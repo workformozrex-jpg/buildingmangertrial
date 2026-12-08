@@ -69,7 +69,11 @@ export function PartnerEntryModal({ building, partners, accounts, initial, onClo
     ] },
     { name: 'partner_id', label: 'Partner', type: 'select', required: true, half: true, options: partners.map((p) => ({ value: p.id, label: p.name })) },
     { name: 'entry_date', label: 'Date', type: 'date', required: true, half: true },
-    { name: 'amount', label: v.type === 'adjustment' ? 'Amount (₹) — plus = building owes partner more, minus = partner owes more' : 'Amount (₹)', type: 'number', required: true, half: true },
+    { name: 'direction', label: 'Adjustment is', type: 'select', required: true, half: true, hidden: v.type !== 'adjustment', options: [
+      { value: 'credit', label: 'In the partner\'s favour (building owes more)' },
+      { value: 'debit', label: 'Against the partner (partner owes more)' },
+    ] },
+    { name: 'amount', label: 'Amount (₹)', type: 'money', required: true, half: true, min: 1 },
     { name: 'bank_account_id', label: v.type === 'payout' ? 'Paid from account' : 'Paid into account', type: 'select', half: true, hidden: v.type === 'adjustment' || !accounts.length,
       options: accounts.map((a) => ({ value: a.id, label: a.name })), help: 'Leave blank for cash.' },
     { name: 'mode', label: 'Mode', type: 'select', half: true, options: PAYMENT_MODES, hidden: v.type === 'adjustment' },
@@ -79,7 +83,7 @@ export function PartnerEntryModal({ building, partners, accounts, initial, onClo
   const def = accounts.find((a) => a.is_default) || accounts[0];
   return (
     <FormModal title={`Partner money — ${building.name}`} fields={fields}
-      initial={{ type: 'payout', entry_date: today(), mode: 'bank', bank_account_id: def?.id ?? null, ...initial }}
+      initial={{ type: 'payout', direction: 'credit', entry_date: today(), mode: 'bank', bank_account_id: def?.id ?? null, ...initial }}
       onClose={onClose}
       onSubmit={async (v) => {
         await api.post(`/buildings/${building.id}/partner-entries`, { ...v, bank_account_id: v.type === 'adjustment' ? null : v.bank_account_id });
