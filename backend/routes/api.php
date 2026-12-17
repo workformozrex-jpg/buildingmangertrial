@@ -68,6 +68,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tenants', [TenantController::class, 'index']);
         Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
         Route::get('/tenants/{tenant}/agreement', [TenantController::class, 'agreement']);
+        Route::put('/tenants/{tenant}/handover', [TenantController::class, 'handover']);
         Route::get('/settings/company', [SettingsController::class, 'company']);
         Route::get('/settings/company/signature', [SettingsController::class, 'signature']);
         Route::get('/settings/templates', [TemplatesController::class, 'index']);

@@ -369,3 +369,10 @@ textarea { width: 100%; resize: vertical; }
 .ms-test { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .ms-test input { flex: 1; min-width: 220px; }
 .notice.ok { background: var(--good-soft); border-color: #a7d7b5; color: var(--good); margin: 10px 0 0; }
+.handover-head { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin: 8px 0; }
+.handover-head .field { margin: 0; }
+.inv-table input, .inv-table select { width: 100%; min-width: 0; }
+.inv-table input.qty { width: 64px; text-align: right; }
+.inv-table td:nth-child(2) { min-width: 220px; }
+.inv-table td:nth-child(5) { min-width: 180px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }

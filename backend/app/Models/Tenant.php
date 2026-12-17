@@ -9,11 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Tenant extends BaseModel
 {
     protected $fillable = [
-        'building_id', 'company_id', 'moved_from_tenant_id', 'name', 'contact_person', 'email', 'phone', 'contacts', 'billing_address',
+        'building_id', 'company_id', 'moved_from_tenant_id', 'name', 'contact_person', 'email', 'phone', 'contacts', 'handover_items', 'handover_date', 'billing_address',
         'gstin', 'pan', 'is_interstate', 'status',
     ];
 
-    protected $casts = ['is_interstate' => 'boolean', 'contacts' => 'array'];
+    protected $casts = ['is_interstate' => 'boolean', 'contacts' => 'array', 'handover_items' => 'array', 'handover_date' => 'date'];
 
     /** A notarised / signed rent agreement has been uploaded to the tenant's documents. */
     public function hasSignedAgreement(): bool

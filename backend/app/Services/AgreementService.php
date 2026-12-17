@@ -61,7 +61,31 @@ class AgreementService
         'MIN_ELEC' => 'Minimum monthly electricity charge',
         'POSSESSION' => 'Possession date (lease start)',
         'HOLDOVER' => 'Holding-over charge per day, e.g. Rs. 3,000/- (Rupees Three Thousand only)',
+        'INV_NO' => 'Annexure-A table row: serial number (put all five INV_ placeholders in one table row)',
+        'INV_ITEM' => 'Annexure-A table row: item / description from the tenant’s handover inventory',
+        'INV_QTY' => 'Annexure-A table row: quantity',
+        'INV_COND' => 'Annexure-A table row: condition',
+        'INV_REMARKS' => 'Annexure-A table row: remarks',
     ];
+
+    /** Annexure-A: one table row per handover item (8 blank numbered rows when none are entered yet). */
+    private function fillInventory(TemplateProcessor $tpl, Tenant $tenant): void
+    {
+        if (! in_array('INV_ITEM', $tpl->getVariables(), true)) {
+            return; // a custom template without the inventory row
+        }
+        $items = array_values(array_filter($tenant->handover_items ?? [], fn ($i) => trim($i['item'] ?? '') !== ''));
+        $n = max(count($items), $items ? 0 : 8);
+        $tpl->cloneRow('INV_ITEM', $n);
+        for ($i = 1; $i <= $n; $i++) {
+            $it = $items[$i - 1] ?? [];
+            $tpl->setValue("INV_NO#{$i}", $i.'.');
+            $tpl->setValue("INV_ITEM#{$i}", $it['item'] ?? '');
+            $tpl->setValue("INV_QTY#{$i}", isset($it['qty']) && $it['qty'] !== '' ? (string) $it['qty'] : '');
+            $tpl->setValue("INV_COND#{$i}", $it['condition'] ?? '');
+            $tpl->setValue("INV_REMARKS#{$i}", $it['remarks'] ?? '');
+        }
+    }
 
     public static function templatePath(): string
     {
@@ -161,6 +185,7 @@ class AgreementService
         foreach ($this->values($tenant) as $k => $v) {
             $tpl->setValue($k, $v); // escapes &, <, > for Word
         }
+        $this->fillInventory($tpl, $tenant);
         $path = tempnam(sys_get_temp_dir(), 'agr').'.docx';
         $tpl->saveAs($path);
 

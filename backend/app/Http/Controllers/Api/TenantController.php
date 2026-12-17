@@ -115,6 +115,29 @@ class TenantController extends ApiController
         ])->deleteFileAfterSend();
     }
 
+    /** Handover inventory — printed as Annexure-A of the rent agreement. */
+    public function handover(Request $request, Tenant $tenant)
+    {
+        $this->ensureBuilding($request, $tenant->building_id);
+        $data = $request->validate([
+            'handover_date' => 'nullable|date',
+            'items' => 'present|array|max:200',
+            'items.*.item' => 'required|string|max:200',
+            'items.*.qty' => 'nullable|integer|min:0|max:100000',
+            'items.*.condition' => 'nullable|string|max:60',
+            'items.*.remarks' => 'nullable|string|max:300',
+        ], ['items.*.item.required' => 'Every row needs an item name (remove empty rows).']);
+        $tenant->update([
+            'handover_date' => $data['handover_date'] ?? null,
+            'handover_items' => array_map(fn ($i) => [
+                'item' => trim($i['item']), 'qty' => isset($i['qty']) ? (int) $i['qty'] : null,
+                'condition' => trim($i['condition'] ?? ''), 'remarks' => trim($i['remarks'] ?? ''),
+            ], $data['items']),
+        ]);
+
+        return ['handover_date' => $tenant->handover_date?->toDateString(), 'handover_items' => $tenant->handover_items, 'message' => count($data['items']).' items saved. They print as Annexure-A in the rent agreement.'];
+    }
+
     public function destroy(Request $request, Tenant $tenant)
     {
         $this->ensureBuilding($request, $tenant->building_id);

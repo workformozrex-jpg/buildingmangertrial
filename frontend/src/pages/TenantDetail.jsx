@@ -9,6 +9,7 @@ import LoginForm from '../components/LoginForm';
 import MoveTenant from '../components/MoveTenant';
 import { PartPayModal, PaymentsList } from '../components/PartPay';
 import { EmailLog, NoticeModal } from '../components/EmailSettings';
+import HandoverInventory from '../components/HandoverInventory';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
 import { daysFromToday, fmtDate, fmtMonth, inr, label, opts, PAYMENT_MODES } from '../utils';
 
@@ -98,6 +99,7 @@ export default function TenantDetail() {
         { value: 'documents', label: t.agreement_uploaded ? 'Lease documents' : 'Lease documents ⚠', count: t.documents.length },
         { value: 'lease', label: 'Lease terms' },
         { value: 'access', label: 'Portal login', count: (t.logins || []).length },
+        { value: 'handover', label: 'Handover inventory', count: (t.handover_items || []).length },
         ...(can.money ? [{ value: 'emails', label: 'Emails' }] : []),
       ]} />
 
@@ -109,6 +111,7 @@ export default function TenantDetail() {
         {tab === 'lease' && <LeaseTerms tenant={t} />}
         {tab === 'access' && <PortalAccess tenant={t} reload={reload} />}
         {tab === 'emails' && <TenantEmails tenant={t} reload={reload} />}
+        {tab === 'handover' && <HandoverInventory key={t.id} tenant={t} canEdit={can.property || can.admin} reload={reload} />}
       </div>
 
       {editing && <TenantForm buildingId={t.building_id} tenant={t} onClose={() => setEditing(false)} onSaved={reload} />}
