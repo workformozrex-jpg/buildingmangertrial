@@ -109,10 +109,16 @@ class TenantMoveController extends ApiController
             $offices->each(fn (Office $o) => $o->changeStatus($status, $userId));
 
             // 5. Security deposit.
-            $old = $tenant->deposit;
+            $old = $tenant->deposit()->lockForUpdate()->first();
             $deductions = collect($data['deductions'] ?? [])->map(fn ($d) => ['reason' => $d['reason'], 'amount' => (float) $d['amount']])->values()->all();
+            if ($old && $data['deposit_action'] !== 'keep') {
+                $remaining = $old->amount_received - $old->refund_amount - $old->total_deductions - collect($deductions)->sum('amount');
+                abort_if($remaining < 0, 422, 'Deductions exceed the deposit still held.');
+            }
             if ($old && $data['deposit_action'] === 'transfer') {
-                $carried = max((float) $old->amount - (float) $old->refund_amount - collect($old->deductions ?? [])->sum('amount') - collect($deductions)->sum('amount'), 0);
+                $carried = $remaining;
+                abort_if(($data['deposit_amount'] ?? $carried) < $carried, 422,
+                    'Record the surplus refund before transferring to a smaller deposit.');
                 $old->update([
                     'deductions' => array_merge($old->deductions ?? [], $deductions),
                     'status' => 'adjusted',
@@ -129,7 +135,8 @@ class TenantMoveController extends ApiController
                 }
                 $nd->recalculate();
             } elseif ($old && $data['deposit_action'] === 'refund') {
-                $refund = max((float) $old->amount - collect($old->deductions ?? [])->sum('amount') - collect($deductions)->sum('amount'), 0);
+                // refund_amount is cumulative, including any earlier partial refund.
+                $refund = $old->refund_amount + $remaining;
                 $old->update(['deductions' => array_merge($old->deductions ?? [], $deductions), 'refund_amount' => $refund, 'status' => 'refunded']);
                 if (! empty($data['deposit_amount'])) {
                     $new->deposit()->create(['amount' => $data['deposit_amount'], 'status' => 'held', 'refund_amount' => 0]);

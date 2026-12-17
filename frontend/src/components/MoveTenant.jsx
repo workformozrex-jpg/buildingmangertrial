@@ -14,7 +14,7 @@ export default function MoveTenant({ tenant, onClose }) {
   const { data: buildings } = useLoad(() => api.get('/buildings').then((r) => r.data), []);
   const lease = tenant.lease || {};
   const dep = tenant.deposit;
-  const held = dep ? Number(dep.amount) - Number(dep.refund_amount || 0) - Number(dep.total_deductions || 0) : 0;
+  const held = dep ? Number(dep.amount_received || 0) - Number(dep.refund_amount || 0) - Number(dep.total_deductions || 0) : 0;
 
   // Offices of the chosen building, fetched once per building when it is picked.
   const [officeMap, setOfficeMap] = useState({});

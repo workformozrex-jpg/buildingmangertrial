@@ -27,7 +27,7 @@ class PortalController extends ApiController
             ->orderByRaw("FIELD(status,'active','notice','vacated')")->orderBy('id')->get();
 
         $premises = $tenants->map(function (Tenant $t) {
-            $row = $t->detail();
+            $row = $t->detail(includeDrafts: false);
             $row['invoices'] = collect($row['invoices'])->reject(fn ($i) => $i['status'] === 'draft')->values();
             unset($row['building']['electricity_rate'], $row['moved_to']);
 

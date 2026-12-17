@@ -98,6 +98,11 @@ class ExpenseController extends ApiController
             // A changed (or corrected after rejection) expense goes back to the admin.
             $data += ['approval_status' => 'pending', 'approved_by' => null, 'approved_at' => null, 'rejection_reason' => null];
         }
+        if ($expense->pending_payment) {
+            abort_if($data['building_id'] != $expense->building_id, 422, 'A payment is awaiting approval for this building.');
+            abort_if($data['amount'] + $data['gst_amount'] < $expense->pending_payment['amount'], 422,
+                'The total cannot be less than the payment awaiting approval.');
+        }
         abort_if((float) $data['amount'] + (float) $data['gst_amount'] < (float) $expense->amount_paid - 0.5, 422, 'The bill total cannot be less than the ₹'.number_format((float) $expense->amount_paid, 2).' already paid. Delete a payment first.');
         abort_if($data['building_id'] != $expense->building_id && $expense->payments()->exists(), 422, 'This bill has payments recorded, so it cannot move to another building.');
         $expense->update($data);
@@ -111,10 +116,16 @@ class ExpenseController extends ApiController
     public function approve(Request $request, Expense $expense)
     {
         $this->ensureBuilding($request, $expense->building_id);
-        abort_if($expense->approval_status === 'approved', 422, 'Already approved.');
         DB::transaction(function () use ($expense, $request) {
+            $expense = Expense::lockForUpdate()->findOrFail($expense->id);
+            abort_unless($expense->approval_status === 'pending', 422, 'Only pending expenses can be approved.');
+            $p = $expense->pending_payment;
+            if ($p) {
+                abort_if($p['amount'] > $expense->balance, 422, 'The pending payment exceeds the bill balance.');
+                $this->moneySource($p, $expense->building_id);
+            }
             $expense->update(['approval_status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'rejection_reason' => null]);
-            if ($p = $expense->pending_payment) {
+            if ($p) {
                 $expense->payments()->create($p);
                 $expense->update(['pending_payment' => null]);
             }

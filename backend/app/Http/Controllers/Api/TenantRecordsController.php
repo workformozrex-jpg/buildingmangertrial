@@ -97,14 +97,15 @@ class TenantRecordsController extends ApiController
             'refunded_on' => 'nullable|date',
             'status' => 'required|in:held,partly_refunded,refunded,adjusted',
         ]);
-        $data['refund_amount'] = $data['refund_amount'] ?? 0;
-        $existing = $tenant->deposit;
-        abort_if($existing && $data['amount'] < (float) $existing->amount_received - 0.5, 422,
-            'The deposit cannot be less than the ₹'.number_format((float) $existing->amount_received).' already received.');
-
-        $deposit = DB::transaction(function () use ($tenant, $data, $existing, $request) {
-            $now = $data['received_now'] ?? null;
+        $deposit = DB::transaction(function () use ($tenant, $data, $request) {
+            $existing = $tenant->deposit()->lockForUpdate()->first();
+            $data['refund_amount'] ??= $existing?->refund_amount ?? 0;
+            $first = $data['received_now'] ?? (! empty($data['received_on']) ? $data['amount'] : 0);
             unset($data['received_now']);
+            $received = $existing ? (float) $existing->amount_received : $first;
+            abort_if($received > $data['amount'], 422, 'The deposit cannot be less than the amount received.');
+            abort_if($data['refund_amount'] + collect($data['deductions'] ?? $existing?->deductions ?? [])->sum('amount') > $received,
+                422, 'Deductions and refunds cannot exceed the amount received.');
             if ($existing) {
                 unset($data['received_on']);
                 $existing->update($data);
@@ -112,8 +113,6 @@ class TenantRecordsController extends ApiController
                 return $existing;
             }
             $deposit = $tenant->deposit()->create(['amount_received' => 0] + $data);
-            $first = $now ?? (! empty($data['received_on']) ? $data['amount'] : 0);
-            abort_if($first > $data['amount'], 422, 'Received now cannot be more than the deposit.');
             if ($first > 0) {
                 $deposit->receipts()->create(['received_on' => $data['received_on'] ?? now()->toDateString(), 'amount' => $first,
                     'mode' => $data['mode'] ?? null, 'reference' => $data['reference'] ?? null, 'recorded_by' => $request->user()->id]);
@@ -130,29 +129,38 @@ class TenantRecordsController extends ApiController
     public function storeDepositReceipt(Request $request, Tenant $tenant)
     {
         $this->ensureBuilding($request, $tenant->building_id);
-        $deposit = $tenant->deposit;
-        abort_unless($deposit, 422, 'Set the security deposit amount first.');
         $data = $request->validate([
             'amount' => 'required|integer|min:1',
             'received_on' => 'required|date',
             'mode' => 'nullable|in:cash,bank,upi,cheque',
             'reference' => 'nullable|string|max:100',
         ]);
-        abort_if($data['amount'] > $deposit->balance_due + 0.5, 422, 'That is more than the ₹'.number_format($deposit->balance_due).' still to receive.');
-        $deposit->receipts()->create($data + ['recorded_by' => $request->user()->id]);
-        $deposit->recalculate();
+        return DB::transaction(function () use ($tenant, $data, $request) {
+            $deposit = $tenant->deposit()->lockForUpdate()->first();
+            abort_unless($deposit, 422, 'Set the security deposit amount first.');
+            abort_if($data['amount'] > $deposit->balance_due, 422, 'That exceeds the amount still to receive.');
+            $deposit->receipts()->create($data + ['recorded_by' => $request->user()->id]);
+            $deposit->recalculate();
 
-        return $deposit->fresh('receipts.recorder:id,name');
+            return $deposit->fresh('receipts.recorder:id,name');
+        });
     }
 
     public function destroyDepositReceipt(Request $request, DepositReceipt $receipt)
     {
         $deposit = $receipt->deposit;
         $this->ensureBuilding($request, $deposit->tenant->building_id);
-        $receipt->delete();
-        $deposit->recalculate();
 
-        return $deposit->fresh('receipts.recorder:id,name');
+        return DB::transaction(function () use ($receipt) {
+            $deposit = $receipt->deposit()->lockForUpdate()->firstOrFail();
+            abort_if($deposit->status === 'adjusted' ||
+                $deposit->amount_received - $receipt->amount < $deposit->refund_amount + $deposit->total_deductions,
+                422, 'This receipt covers a transfer, deduction or refund.');
+            $receipt->delete();
+            $deposit->recalculate();
+
+            return $deposit->fresh('receipts.recorder:id,name');
+        });
     }
 
     private function electricityData(Request $request, Tenant $tenant): array
@@ -178,6 +186,9 @@ class TenantRecordsController extends ApiController
             // Bills are in whole rupees, and never below the lease's minimum monthly electricity charge.
             $data['amount'] = (int) max(round($data['units'] * $data['rate'] + $data['fixed_charges']), (float) ($tenant->lease->min_electricity_charge ?? 0));
         }
+
+        abort_if($data['amount'] < ($tenant->lease->min_electricity_charge ?? 0), 422,
+            'The amount is below the minimum electricity charge in the lease.');
 
         return $data;
     }

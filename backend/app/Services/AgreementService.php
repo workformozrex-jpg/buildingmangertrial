@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Support\Company;
 use App\Support\Money;
 use Carbon\Carbon;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\TemplateProcessor;
 
 /**
@@ -181,15 +182,19 @@ class AgreementService
     /** Path of a filled .docx in a temp file. */
     public function make(Tenant $tenant): string
     {
-        $tpl = new TemplateProcessor(self::templatePath());
-        foreach ($this->values($tenant) as $k => $v) {
-            $tpl->setValue($k, $v); // escapes &, <, > for Word
-        }
-        $this->fillInventory($tpl, $tenant);
-        $path = tempnam(sys_get_temp_dir(), 'agr').'.docx';
-        $tpl->saveAs($path);
+        $previous = Settings::isOutputEscapingEnabled();
+        Settings::setOutputEscapingEnabled(true);
+        try {
+            $tpl = new TemplateProcessor(self::templatePath());
+            foreach ($this->values($tenant) as $k => $v) {
+                $tpl->setValue($k, $v);
+            }
+            $this->fillInventory($tpl, $tenant);
 
-        return $path;
+            return $tpl->save();
+        } finally {
+            Settings::setOutputEscapingEnabled($previous);
+        }
     }
 
     public function filename(Tenant $tenant): string

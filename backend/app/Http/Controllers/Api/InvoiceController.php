@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Mail\RentReminderMail;
+use App\Models\ElectricityBill;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ReminderLog;
 use App\Models\Tenant;
 use App\Services\InvoiceService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class InvoiceController extends ApiController
@@ -87,7 +89,6 @@ class InvoiceController extends ApiController
     public function cancel(Request $request, Invoice $invoice)
     {
         $this->ensureBuilding($request, $invoice->building_id);
-        abort_if($invoice->payments()->exists(), 422, 'Delete the payments on this invoice first.');
 
         return $this->service->cancel($invoice);
     }
@@ -153,12 +154,16 @@ class InvoiceController extends ApiController
     {
         $invoice = $payment->invoice;
         $this->ensureBuilding($request, $invoice->building_id);
-        $payment->delete();
-        if ($invoice->status === 'paid') {
-            $invoice->status = 'sent';
-        }
-        $invoice->recalculate();
+        return DB::transaction(function () use ($payment, $invoice) {
+            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            $invoice->payments()->findOrFail($payment->id)->delete();
+            $invoice->recalculate();
+            if ($invoice->balance > 0) {
+                ElectricityBill::where('invoice_id', $invoice->id)
+                    ->update(['status' => 'invoiced', 'paid_on' => null]);
+            }
 
-        return $invoice->fresh('payments.recorder:id,name');
+            return $invoice->fresh('payments.recorder:id,name');
+        });
     }
 }

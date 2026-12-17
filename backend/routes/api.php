@@ -68,7 +68,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tenants', [TenantController::class, 'index']);
         Route::get('/tenants/{tenant}', [TenantController::class, 'show']);
         Route::get('/tenants/{tenant}/agreement', [TenantController::class, 'agreement']);
-        Route::put('/tenants/{tenant}/handover', [TenantController::class, 'handover']);
         Route::get('/settings/company', [SettingsController::class, 'company']);
         Route::get('/lessors', [SettingsController::class, 'index']);
         Route::get('/lessors/{lessor}/image/{kind}', [SettingsController::class, 'image']);
@@ -125,6 +124,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/tenants/{tenant}', [TenantController::class, 'update']);
         Route::delete('/tenants/{tenant}', [TenantController::class, 'destroy']);
         Route::post('/tenants/{tenant}/move', [TenantMoveController::class, 'move']);
+        Route::put('/tenants/{tenant}/handover', [TenantController::class, 'handover']);
 
         Route::post('/companies', [CompanyController::class, 'store']);
         Route::put('/companies/{company}', [CompanyController::class, 'update']);

@@ -296,6 +296,13 @@ class InvoiceService
     public function recordPayment(Invoice $invoice, array $data, ?User $user = null): Payment
     {
         return DB::transaction(function () use ($invoice, $data, $user) {
+            // Re-read after locking so a second submit sees the first payment's balance.
+            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            abort_if($invoice->status === 'cancelled', 422, 'Invoice is cancelled.');
+            $credit = $data['amount'] + ($data['tds_amount'] ?? 0);
+            abort_if($credit <= 0 || $credit > $invoice->balance, 422,
+                'Payment including TDS must be positive and cannot exceed the outstanding balance.');
+
             $payment = $invoice->payments()->create([
                 'tenant_id' => $invoice->tenant_id,
                 'amount' => $data['amount'],
@@ -322,16 +329,17 @@ class InvoiceService
 
     public function cancel(Invoice $invoice): Invoice
     {
-        $invoice->status = 'cancelled';
-        $invoice->balance = 0;
-        $invoice->save();
-        $bills = ElectricityBill::where('invoice_id', $invoice->id)->get();
-        foreach ($bills as $bill) {
-            $bill->update(['status' => 'unpaid', 'invoice_id' => null, 'paid_on' => null]);
-            $bill->recalculate(); // part payments made before invoicing still count
-        }
+        return DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            abort_if($invoice->payments()->exists(), 422, 'Delete the payments on this invoice first.');
+            $invoice->update(['status' => 'cancelled', 'balance' => 0]);
+            foreach (ElectricityBill::where('invoice_id', $invoice->id)->get() as $bill) {
+                $bill->update(['status' => 'unpaid', 'invoice_id' => null, 'paid_on' => null]);
+                $bill->recalculate(); // Keep payments made before invoicing.
+            }
 
-        return $invoice;
+            return $invoice;
+        });
     }
 
     /** Move unpaid invoices past due date + grace period to Overdue. */

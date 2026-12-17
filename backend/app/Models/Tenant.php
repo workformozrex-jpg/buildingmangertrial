@@ -82,9 +82,13 @@ class Tenant extends BaseModel
     }
 
     /** Next rent due date (from the earliest unpaid invoice, or the next month's due day). */
-    public function nextRentDue(): ?array
+    public function nextRentDue(bool $includeDrafts = true): ?array
     {
-        $open = $this->invoices()->whereIn('status', ['sent', 'partly_paid', 'overdue', 'draft'])->orderBy('due_date')->first();
+        $statuses = ['sent', 'partly_paid', 'overdue'];
+        if ($includeDrafts) {
+            $statuses[] = 'draft';
+        }
+        $open = $this->invoices()->whereIn('status', $statuses)->orderBy('due_date')->orderBy('id')->first();
         if ($open) {
             return ['date' => $open->due_date->toDateString(), 'amount' => (float) $open->balance, 'invoice_id' => $open->id];
         }
@@ -99,7 +103,7 @@ class Tenant extends BaseModel
     }
 
     /** Lease, invoices with payments, electricity, deposit, documents and totals — used by the tenant page and the tenant portal. */
-    public function detail(): array
+    public function detail(bool $includeDrafts = true): array
     {
         $this->load([
             'building:id,name,code,address,city,owner_name,bank_details,electricity_rate',
@@ -114,7 +118,7 @@ class Tenant extends BaseModel
 
         $row = $this->toArray();
         $row['agreement_uploaded'] = $this->hasSignedAgreement();
-        $row['next_due'] = $this->nextRentDue();
+        $row['next_due'] = $this->nextRentDue($includeDrafts);
         $row['current_rent'] = $this->lease ? $this->lease->currentRent() : null;
         $row['outstanding'] = (float) $this->invoices->whereIn('status', ['sent', 'partly_paid', 'overdue'])->sum('balance');
         $row['total_paid'] = (float) $this->invoices->sum('amount_paid');

@@ -16,6 +16,9 @@ class RoleMiddleware
             abort(403, 'Your role does not allow this action.');
         }
 
+        // /me, /me/password and /logout remain accessible during first sign-in.
+        abort_if($user->must_change_password, 403, 'Choose a new password before continuing.');
+
         return $next($request);
     }
 }

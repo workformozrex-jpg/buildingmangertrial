@@ -58,7 +58,7 @@ class Invoice extends BaseModel
         $this->subtotal = round($this->lines()->sum('amount'), 2);
         $this->gst_amount = round($this->lines()->sum('gst_amount'), 2);
         $this->total = round($this->subtotal + $this->gst_amount);
-        $paid = $this->payments()->selectRaw('COALESCE(SUM(amount + tds_amount),0) s')->value('s');
+        $paid = $this->payments()->reorder()->selectRaw('COALESCE(SUM(amount + tds_amount),0) s')->value('s');
         $this->amount_paid = round((float) $paid, 2);
         $this->balance = max(round($this->total - $this->amount_paid, 2), 0);
 
