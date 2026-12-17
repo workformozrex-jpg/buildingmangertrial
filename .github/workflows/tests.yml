@@ -1,0 +1,54 @@
+name: Application tests
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.suite }} ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: api, engine: mysql }
+          - { suite: api, engine: mysql84 }
+          - { suite: api, engine: mariadb }
+          - { suite: web, engine: browser }
+          - { suite: live, engine: mysql }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        if: matrix.suite != 'web'
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, zip, dom, xml, fileinfo, intl, bcmath
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        if: matrix.suite != 'api'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check PHP syntax
+        if: matrix.suite == 'api'
+        run: find backend tests -name '*.php' ! -name '*.blade.php' -print0 | xargs -0 -n1 php -l
+      - name: Run suite
+        env:
+          BM_TEST_ENGINE: ${{ matrix.engine }}
+        run: bash tests/run.sh "${{ matrix.suite }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.suite }}-${{ matrix.engine }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

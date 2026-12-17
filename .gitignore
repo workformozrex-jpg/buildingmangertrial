@@ -18,3 +18,8 @@ backend/storage/logs/
 # Local server (docker compose)
 .env
 backups/
+
+# Test output
+/test-results/
+/frontend/test-results/
+/frontend/playwright-report/

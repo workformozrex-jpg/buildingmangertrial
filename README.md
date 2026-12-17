@@ -26,6 +26,10 @@ building-manager/
 > It sets up MySQL, the Laravel API, the daily invoice scheduler, the website and app on `http://localhost:8080`,
 > plus a test mailbox and backup/restore scripts. The manual steps below are for setting it up without Docker.
 
+## Automated tests
+
+Run `bash tests/run.sh` for the build, PHPUnit, JavaScript and Chromium checks. See [TESTING.md](TESTING.md) for setup, individual suites and the isolated database.
+
 ## 1. Requirements
 
 - PHP 8.2+ with `pdo_mysql`, `mbstring`, `gd` (for PDF), `zip` (for the Word rent agreement), `fileinfo`
