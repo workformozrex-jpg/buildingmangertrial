@@ -13,4 +13,10 @@ class DepositReceipt extends BaseModel
     {
         return $this->belongsTo(SecurityDeposit::class, 'security_deposit_id');
     }
+
+    /** Who entered this payment (with created_at as when). */
+    public function recorder(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
 }

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Building extends BaseModel
 {
     protected $fillable = [
-        'name', 'code', 'address', 'city', 'state', 'pincode', 'total_floors', 'total_area',
+        'lessor_id', 'name', 'code', 'address', 'city', 'state', 'pincode', 'total_floors', 'total_area',
         'owner_name', 'head_owner_name', 'head_lease_date', 'authority_permission_date', 'gstin', 'bank_details', 'invoice_day', 'auto_send_invoices',
         'electricity_rate', 'electricity_gst_rate', 'bill_electricity_with_rent', 'status',
     ];
@@ -26,6 +26,12 @@ class Building extends BaseModel
     public function offices(): HasMany
     {
         return $this->hasMany(Office::class);
+    }
+
+    /** The company (of ours) that owns this building and issues its invoices. */
+    public function lessor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Lessor::class);
     }
 
     public function tenants(): HasMany
@@ -84,8 +90,8 @@ class Building extends BaseModel
             'vacant_area' => (float) ($counts['available']->a ?? 0),
             'rent_roll' => (float) $rentRoll,
             'outstanding' => (float) $this->invoices()->whereNotIn('status', ['paid', 'cancelled', 'draft'])->sum('balance'),
-            'maintenance_month' => (float) $this->expenses()->whereBetween('expense_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount'),
-            'maintenance_year' => (float) $this->expenses()->whereYear('expense_date', now()->year)->sum('amount'),
+            'maintenance_month' => (float) $this->expenses()->approved()->whereBetween('expense_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount'),
+            'maintenance_year' => (float) $this->expenses()->approved()->whereYear('expense_date', now()->year)->sum('amount'),
         ];
     }
 }

@@ -112,7 +112,7 @@ class AgreementService
     public function values(Tenant $tenant): array
     {
         $tenant->loadMissing(['building', 'lease.offices', 'deposit.receipts']);
-        $c = Company::profile();
+        $c = Company::forBuilding($tenant->building);
         $b = $tenant->building;
         $l = $tenant->lease;
         $start = $l?->start_date ? Carbon::parse($l->start_date) : null;

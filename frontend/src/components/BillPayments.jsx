@@ -2,6 +2,7 @@ import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { defaultSource, sourceField, splitSource, useMoneySources, viaText } from './money';
 import { Badge, FormModal, Modal, useToast } from './ui';
+import PaymentHistory from './PaymentHistory';
 import { fmtDate, inr, PAYMENT_MODES, today } from '../utils';
 
 /** Pay a maintenance bill in full or in part, from a bank account or a partner's pocket. */
@@ -38,26 +39,13 @@ export function BillPaymentsModal({ bill, onClose, onChanged, onPay }) {
     try { await api.delete(`/expense-payments/${p.id}`); toast('Payment deleted.'); onChanged?.(); onClose(); } catch (e) { toast(errorMessage(e), 'bad'); }
   }
   return (
-    <Modal title={`Payments — ${bill.description}`} onClose={onClose}>
+    <Modal title={`Payments — ${bill.description}`} onClose={onClose} wide>
       <div className="calc">
         <div><span>Bill total</span><span>{inr(bill.total)}</span></div>
         <div><span>Paid</span><span>{inr(bill.amount_paid)}</span></div>
         <div className="total"><span>Still due</span><span className={Number(bill.balance) > 0 ? 'bad' : ''}>{inr(bill.balance)}</span></div>
       </div>
-      {!bill.payments?.length ? <p className="muted">No payments yet.</p> : (
-        <table className="table">
-          <thead><tr><th>Date</th><th>Paid from</th><th>Mode</th><th className="num">Amount</th><th /></tr></thead>
-          <tbody>
-            {bill.payments.map((p) => (
-              <tr key={p.id}>
-                <td>{fmtDate(p.paid_on)}</td><td>{viaText(p)}</td><td>{p.mode || '—'}{p.reference ? ` · ${p.reference}` : ''}</td>
-                <td className="num">{inr(p.amount)}</td>
-                <td>{can.correct && <button className="btn small ghost danger-text" onClick={() => remove(p)}>Delete</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <PaymentHistory total={bill.total} rows={bill.payments || []} sourceLabel="Paid from" canDelete={can.correct} onDelete={remove} />
       <div className="form-actions">
         <Badge status={bill.payment_status} />
         {can.money && Number(bill.balance) > 0 && <button className="btn primary" onClick={() => { onClose(); onPay(bill); }}>Pay {Number(bill.amount_paid) > 0 ? 'the rest' : ''}</button>}

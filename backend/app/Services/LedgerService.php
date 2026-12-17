@@ -63,7 +63,7 @@ class LedgerService
             'unassigned' => round(
                 $rows->whereIn('kind', ['rent', 'electricity'])->whereNull('bank_account_id')->whereNull('partner_id')->sum('in')
                 - $rows->where('kind', 'expense')->whereNull('bank_account_id')->whereNull('partner_id')->sum('out'), 2),
-            'bills_due' => round((float) Expense::where('building_id', $building->id)->where('payment_status', '!=', 'paid')->sum(DB::raw('amount + gst_amount - amount_paid')), 2),
+            'bills_due' => round((float) Expense::approved()->where('building_id', $building->id)->where('payment_status', '!=', 'paid')->sum(DB::raw('amount + gst_amount - amount_paid')), 2),
             'opening_total' => round($opening, 2),
             'last_profit_run_to' => optional(ProfitRun::where('building_id', $building->id)->orderByDesc('period_to')->first())->period_to?->format('Y-m-d'),
         ];

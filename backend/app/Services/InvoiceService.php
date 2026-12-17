@@ -91,13 +91,19 @@ class InvoiceService
         $period = 'From '.$from->format('d.m.Y').' To '.$to->format('d.m.Y').($fraction < 1 ? " ({$days}/{$daysInMonth} days)" : '');
         $gstRate = (float) $lease->gst_rate;
 
+        // Part month (moving in or out mid-month): monthly amount ÷ days in the month = one day; × days occupied.
+        $perDay = fn (float $monthly) => $monthly / $daysInMonth;
+        $calc = fn (float $monthly) => $fraction < 1 ? "\n(Rs. ".Money::whole($monthly).' ÷ '.$daysInMonth.' days = Rs. '.number_format($perDay($monthly), 2).' per day × '.$days.' days)' : '';
+
         $lines = [];
-        $rent = round($lease->currentRent($from) * $fraction);
-        $lines[] = ['type' => 'rent', 'description' => "Rent {$building->name}\n{$place}\nRent for the Period\n{$period}", 'amount' => $rent, 'gst_rate' => $gstRate];
+        $monthlyRent = (float) $lease->currentRent($from);
+        $rent = round($perDay($monthlyRent) * $days >= $monthlyRent ? $monthlyRent : $perDay($monthlyRent) * $days);
+        $lines[] = ['type' => 'rent', 'description' => "Rent {$building->name}\n{$place}\nRent for the Period\n{$period}".$calc($monthlyRent), 'amount' => $fraction < 1 ? $rent : round($monthlyRent), 'gst_rate' => $gstRate];
 
         if ((float) $lease->cam_charge > 0) {
-            $cam = round((float) $lease->cam_charge * $fraction);
-            $lines[] = ['type' => 'cam', 'description' => "Maintenance Charges {$building->name}\n{$place}\nMaintenance for the Period\n{$period}", 'amount' => $cam, 'gst_rate' => $gstRate];
+            $monthlyCam = (float) $lease->cam_charge;
+            $cam = round($fraction < 1 ? $perDay($monthlyCam) * $days : $monthlyCam);
+            $lines[] = ['type' => 'cam', 'description' => "Maintenance Charges {$building->name}\n{$place}\nMaintenance for the Period\n{$period}".$calc($monthlyCam), 'amount' => $cam, 'gst_rate' => $gstRate];
         }
 
         $issueDate = now()->startOfDay();
@@ -112,6 +118,7 @@ class InvoiceService
                 'tenant_id' => $tenant->id,
                 'lease_id' => $lease->id,
                 'kind' => 'rent',
+                'lessor_id' => $building->lessor_id,
                 'invoice_no' => $this->nextNumber($building, $issueDate),
                 'period_start' => $monthStart->toDateString(),
                 'period_end' => $monthEnd->toDateString(),
@@ -175,6 +182,7 @@ class InvoiceService
                 'tenant_id' => $tenant->id,
                 'lease_id' => null,
                 'kind' => 'electricity',
+                'lessor_id' => $building->lessor_id,
                 'invoice_no' => $this->nextNumber($building, $issueDate),
                 'period_start' => $first->toDateString(),
                 'period_end' => $last->toDateString(),
@@ -208,6 +216,7 @@ class InvoiceService
                 'tenant_id' => $tenant->id,
                 'lease_id' => null, // manual invoices never block the monthly auto invoice
                 'kind' => $data['kind'] ?? 'other',
+                'lessor_id' => $tenant->building->lessor_id,
                 'invoice_no' => $this->nextNumber($tenant->building, $issue),
                 'issue_date' => $issue->toDateString(),
                 'due_date' => $data['due_date'],
@@ -238,7 +247,7 @@ class InvoiceService
     /** One series for the whole company: Inv/26-27/12/061 (running number restarts every April). */
     public function nextNumber(Building $building, Carbon $date): string
     {
-        return Company::nextInvoiceNumber($date);
+        return Company::nextInvoiceNumber($date, $building->lessor_id); // each company has its own series
     }
 
     /** Email one invoice PDF to the tenant and mark it sent. */
@@ -344,13 +353,10 @@ class InvoiceService
     public function pdf(Invoice $invoice): string
     {
         $invoice->loadMissing(['lines', 'tenant', 'building', 'lease.offices', 'payments']);
-        $company = Company::profile();
-        $sig = null;
-        if (! empty($company['signature_path']) && \Illuminate\Support\Facades\Storage::disk('local')->exists($company['signature_path'])) {
-            $path = \Illuminate\Support\Facades\Storage::disk('local')->path($company['signature_path']);
-            $sig = 'data:'.(mime_content_type($path) ?: 'image/png').';base64,'.base64_encode(file_get_contents($path));
-        }
-        $logo = file_exists(public_path('images/logo.jpg')) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents(public_path('images/logo.jpg'))) : null;
+        $company = Company::profile($invoice->lessor_id ?? $invoice->building?->lessor_id); // the company that issued it
+        $sig = Company::imageDataUri($company['signature_path']);
+        $logo = Company::imageDataUri($company['logo_path'])
+            ?? (file_exists(public_path('images/logo.jpg')) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents(public_path('images/logo.jpg'))) : null);
         $intra = ! $invoice->tenant->is_interstate;
 
         // HSN/SAC-wise tax summary (as on GST invoices)

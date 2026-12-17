@@ -54,7 +54,8 @@ class DashboardController extends ApiController
             'offices_available' => (int) ($offices['available'] ?? 0),
             'offices_in_process' => (int) ($offices['in_process'] ?? 0),
             'occupancy_pct' => $totalOffices ? round($occupied * 100 / $totalOffices, 1) : 0,
-            'maintenance_month' => (float) Expense::whereIn('building_id', $ids)->whereBetween('expense_date', [$monthStart, $monthEnd])->sum('amount'),
+            'maintenance_month' => (float) Expense::approved()->whereIn('building_id', $ids)->whereBetween('expense_date', [$monthStart, $monthEnd])->sum('amount'),
+            'expenses_pending' => Expense::whereIn('building_id', $ids)->where('approval_status', 'pending')->count(),
             'deposits_held' => (float) SecurityDeposit::whereIn('status', ['held', 'partly_refunded'])
                 ->whereHas('tenant', fn ($q) => $q->whereIn('building_id', $ids))
                 ->get()->sum(fn ($d) => (float) $d->amount_received - (float) $d->refund_amount),
@@ -77,7 +78,7 @@ class DashboardController extends ApiController
             'documents_expiring' => Document::whereNotNull('expiry_date')->whereBetween('expiry_date', [$today, $today->copy()->addDays(30)])
                 ->orderBy('expiry_date')->limit(20)->get(),
             'collection_trend' => $this->trend($ids),
-            'maintenance_by_tag' => DB::table('expenses')->join('expense_tag', 'expense_tag.expense_id', '=', 'expenses.id')
+            'maintenance_by_tag' => DB::table('expenses')->where('expenses.approval_status', 'approved')->join('expense_tag', 'expense_tag.expense_id', '=', 'expenses.id')
                 ->join('tags', 'tags.id', '=', 'expense_tag.tag_id')
                 ->whereIn('expenses.building_id', $ids)->whereYear('expense_date', $today->year)
                 ->groupBy('tags.id', 'tags.name', 'tags.color')

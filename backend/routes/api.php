@@ -70,7 +70,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tenants/{tenant}/agreement', [TenantController::class, 'agreement']);
         Route::put('/tenants/{tenant}/handover', [TenantController::class, 'handover']);
         Route::get('/settings/company', [SettingsController::class, 'company']);
-        Route::get('/settings/company/signature', [SettingsController::class, 'signature']);
+        Route::get('/lessors', [SettingsController::class, 'index']);
+        Route::get('/lessors/{lessor}/image/{kind}', [SettingsController::class, 'image']);
         Route::get('/settings/templates', [TemplatesController::class, 'index']);
         Route::get('/settings/invoice-preview', [TemplatesController::class, 'invoicePreview']);
         Route::get('/settings/agreement-template', [TemplatesController::class, 'agreementTemplate']);
@@ -183,13 +184,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/buildings/{building}', [BuildingController::class, 'destroy']);
 
         // Company profile (invoices, invoice emails, rent agreements)
-        Route::put('/settings/company', [SettingsController::class, 'updateCompany']);
-        Route::post('/settings/company/signature', [SettingsController::class, 'uploadSignature']);
-        Route::delete('/settings/company/signature', [SettingsController::class, 'deleteSignature']);
+        // Our companies (each building belongs to one)
+        Route::post('/lessors', [SettingsController::class, 'store']);
+        Route::put('/lessors/{lessor}', [SettingsController::class, 'update']);
+        Route::delete('/lessors/{lessor}', [SettingsController::class, 'destroy']);
+        Route::post('/lessors/{lessor}/default', [SettingsController::class, 'makeDefault']);
+        Route::post('/lessors/{lessor}/image/{kind}', [SettingsController::class, 'uploadImage']);
+        Route::delete('/lessors/{lessor}/image/{kind}', [SettingsController::class, 'deleteImage']);
 
         // Formats: email texts, invoice texts, rent agreement template
         Route::put('/settings/templates/{key}', [TemplatesController::class, 'update']);
         Route::put('/settings/email-schedule', [EmailsController::class, 'updateSchedule']);
+        Route::post('/expenses/{expense}/approve', [ExpenseController::class, 'approve']);
+        Route::post('/expenses/{expense}/reject', [ExpenseController::class, 'reject']);
         Route::get('/settings/mail-server', [MailServerController::class, 'show']);
         Route::put('/settings/mail-server', [MailServerController::class, 'update']);
         Route::post('/settings/mail-server/test', [MailServerController::class, 'test'])->middleware('throttle:10,1');

@@ -58,8 +58,9 @@ class InvoiceMail extends Mailable
     public function vars(): array
     {
         $t = $this->invoices[0]->tenant;
+        $first = $this->invoices[0];
 
-        return Templates::commonVars() + [
+        return Templates::commonVars(\App\Support\Company::profile($first->lessor_id ?? $first->building?->lessor_id)) + [
             'what' => $this->what(),
             'invoice_list' => collect($this->invoices)->map(fn (Invoice $i) => $i->invoice_no.' — '.(['rent' => 'Rent', 'electricity' => 'Electricity'][$i->kind] ?? 'Invoice')
                 .', '.$i->building->name.' — Rs. '.Money::whole($i->total).' — due '.$i->due_date?->format('d-m-Y'))->implode("\n"),

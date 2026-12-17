@@ -52,7 +52,7 @@ class LeaseNoticeService
         $end = $lease->end_date;
         $replyBy = $end->copy()->subDays(30)->max(now()->addDays(7));
 
-        return Templates::commonVars() + [
+        return Templates::commonVars(\App\Support\Company::forBuilding($t->building)) + [
             'tenant_name' => $t->name,
             'contact_person' => $t->contact_person ?: 'Sir/Madam',
             'building' => $t->building->name,

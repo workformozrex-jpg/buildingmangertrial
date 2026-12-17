@@ -3,6 +3,7 @@ import api, { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { defaultSource, sourceField, splitSource, useMoneySources, viaText } from './money';
 import { FormModal, Modal, useToast } from './ui';
+import PaymentHistory from './PaymentHistory';
 import { fmtDate, inr, PAYMENT_MODES, today } from '../utils';
 
 /**
@@ -44,26 +45,13 @@ export function PaymentsList({ title, total, paid, rows, dateKey = 'paid_on', de
     try { await api.delete(deleteUrl(r)); toast('Payment deleted.'); onChanged?.(); onClose(); } catch (e) { toast(errorMessage(e), 'bad'); } finally { setBusy(false); }
   }
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} wide>
       <div className="calc">
         <div><span>Total</span><span>{inr(total)}</span></div>
         <div><span>Paid so far</span><span>{inr(paid)}</span></div>
         <div className="total"><span>Still due</span><span className={due > 0 ? 'bad' : ''}>{inr(due)}</span></div>
       </div>
-      {!rows.length ? <p className="muted">Nothing received yet.</p> : (
-        <table className="table">
-          <thead><tr><th>#</th><th>Date</th>{showSource && <th>Received into</th>}<th>Mode</th><th className="num">Amount</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.id}>
-                <td>{i + 1}</td><td>{fmtDate(r[dateKey])}</td>{showSource && <td>{viaText(r)}</td>}
-                <td>{r.mode || '—'}{r.reference ? ` · ${r.reference}` : ''}</td><td className="num">{inr(r.amount)}</td>
-                <td>{can.correct && deleteUrl && <button className="btn small ghost danger-text" disabled={busy} onClick={() => remove(r)}>Delete</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <PaymentHistory total={total} rows={rows} dateKey={dateKey} showSource={showSource} sourceLabel="Received into" canDelete={can.correct && !!deleteUrl} onDelete={busy ? undefined : remove} />
       <div className="form-actions">
         {can.money && due > 0 && onPay && <button className="btn primary" onClick={() => { onClose(); onPay(); }}>{Number(paid) > 0 ? payLabel : 'Pay'}</button>}
       </div>

@@ -376,3 +376,9 @@ textarea { width: 100%; resize: vertical; }
 .inv-table td:nth-child(2) { min-width: 220px; }
 .inv-table td:nth-child(5) { min-width: 180px; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.paid-sum { display: block; margin-top: 3px; color: var(--accent); text-align: left; }
+.pay-history td { vertical-align: top; }
+.row-warn td { background: #fffaf0; }
+.row-muted td { opacity: .65; }
+.lessor-list { display: grid; gap: 14px; }
+.lessor-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }

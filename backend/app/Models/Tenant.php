@@ -106,9 +106,9 @@ class Tenant extends BaseModel
             'company:id,name',
             'movedFrom:id,name,building_id', 'movedFrom.building:id,name',
             'lease.offices:id,unit_no,floor,carpet_area,meter_no',
-            'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments'),
-            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no', 'payments.bankAccount:id,name', 'payments.partner:id,name'),
-            'deposit.receipts',
+            'invoices' => fn ($q) => $q->orderByDesc('issue_date')->orderByDesc('id')->with('payments.recorder:id,name', 'payments.bankAccount:id,name', 'payments.partner:id,name'),
+            'electricityBills' => fn ($q) => $q->orderByDesc('billing_month')->with('office:id,unit_no', 'payments.bankAccount:id,name', 'payments.partner:id,name', 'payments.recorder:id,name'),
+            'deposit.receipts.recorder:id,name',
             'documents' => fn ($q) => $q->orderByDesc('created_at'),
         ]);
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { downloadFile, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { fmtDate, fmtMonth, inr, PAYMENT_MODES, today, daysFromToday } from '../utils';
+import PaymentHistory, { PaidSummary } from './PaymentHistory';
 import { Badge, Confirm, Empty, FormModal, Modal, useLoad, useToast } from './ui';
 import { defaultSource, sourceField, splitSource, useMoneySources, viaText } from './money';
 
@@ -56,8 +57,8 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
                   <td>{inv.period_start ? fmtMonth(inv.period_start) : 'One-off'}</td>
                   <td className="num">{inr(inv.total)}</td>
                   <td className="nowrap">{fmtDate(inv.due_date)}{late && <div className="small bad">{-daysFromToday(inv.due_date)} days late</div>}</td>
-                  <td className="num">{inr(inv.balance)}{Number(inv.amount_paid) > 0 && Number(inv.balance) > 0 && <div className="small muted">part paid {inr(inv.amount_paid)}</div>}</td>
-                  <td><Badge status={inv.status} /></td>
+                  <td className="num">{inr(inv.balance)}</td>
+                  <td><Badge status={inv.status} /><PaidSummary paid={inv.amount_paid} count={inv.payments_count} last={inv.payments_max_paid_on} onClick={() => setViewing(inv.id)} /></td>
                   <td className="row-actions">
                     <button className="btn small ghost" onClick={() => downloadFile(`/invoices/${inv.id}/pdf`, pdfName(inv), true).catch((e) => toast(errorMessage(e), 'bad'))}>PDF</button>
                     {can.money && inv.status === 'draft' && (
@@ -156,21 +157,8 @@ export function InvoiceView({ id, onClose, onChanged }) {
               <tr><td>Balance</td><td className="num" colSpan={2}><strong>{inr(inv.balance, 2)}</strong></td></tr>
             </tfoot>
           </table>
-          <h3>Payments</h3>
-          {inv.payments.length === 0 ? <p className="muted">No payments recorded.</p> : (
-            <table className="table">
-              <thead><tr><th>Date</th><th>Mode</th><th>Received into</th><th>Reference</th><th className="num">Amount</th><th className="num">TDS</th><th /></tr></thead>
-              <tbody>
-                {inv.payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>{fmtDate(p.paid_on)}</td><td>{p.mode}</td><td>{viaText(p)}</td><td>{p.reference || '—'}</td>
-                    <td className="num">{inr(p.amount, 2)}</td><td className="num">{inr(p.tds_amount, 2)}</td>
-                    <td>{can.correct && <button className="btn small ghost danger-text" onClick={() => deletePayment(p)}>Delete</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <h3>Payments {inv.payments.length > 1 && <span className="muted small">— paid in {inv.payments.length} parts</span>}</h3>
+          <PaymentHistory total={inv.total} rows={inv.payments} showTds sourceLabel="Received into" canDelete={can.correct} onDelete={deletePayment} />
           <div className="form-actions">
             <button className="btn ghost" onClick={() => downloadFile(`/invoices/${inv.id}/pdf`, pdfName(inv))}>Download PDF</button>
             <button className="btn" onClick={() => downloadFile(`/invoices/${inv.id}/pdf`, pdfName(inv), true)}>Open PDF</button>

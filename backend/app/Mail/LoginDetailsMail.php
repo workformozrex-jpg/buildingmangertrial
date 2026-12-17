@@ -21,7 +21,9 @@ class LoginDetailsMail extends Mailable
     {
         $this->user->loadMissing('tenant');
 
-        return Templates::commonVars() + [
+        $b = $this->user->tenant?->building_id;
+
+        return Templates::commonVars($b ? \App\Support\Company::forBuilding($b) : null) + [
             'name' => $this->user->name,
             'access' => [
                 'admin' => 'Admin', 'manager' => 'Building manager', 'accountant' => 'Accountant',

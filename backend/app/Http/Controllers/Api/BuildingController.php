@@ -10,7 +10,7 @@ class BuildingController extends ApiController
 {
     public function index(Request $request)
     {
-        return Building::whereIn('id', $this->buildingIds($request))
+        return Building::with('lessor:id,name')->whereIn('id', $this->buildingIds($request))
             ->orderBy('name')
             ->get()
             ->map(fn (Building $b) => array_merge($b->toArray(), ['summary' => $b->summary()]));
@@ -18,7 +18,9 @@ class BuildingController extends ApiController
 
     public function store(Request $request)
     {
-        $building = Building::create($this->validated($request));
+        $data = $this->validated($request);
+        $data['lessor_id'] ??= \App\Models\Lessor::default()->id;
+        $building = Building::create($data);
 
         return response()->json($building, 201);
     }
@@ -28,7 +30,7 @@ class BuildingController extends ApiController
         $this->ensureBuilding($request, $building->id);
 
         return array_merge(
-            $building->load('managers:id,name,email')->toArray(),
+            $building->load('managers:id,name,email', 'lessor:id,name')->toArray(),
             ['summary' => $building->summary()]
         );
     }
@@ -58,6 +60,7 @@ class BuildingController extends ApiController
     private function validated(Request $request, ?Building $building = null): array
     {
         return $request->validate([
+            'lessor_id' => 'nullable|integer|exists:lessors,id',
             'name' => 'required|string|max:255',
             'code' => ['required', 'alpha_num', 'max:10', Rule::unique('buildings')->ignore($building?->id)],
             'address' => 'required|string|max:500',

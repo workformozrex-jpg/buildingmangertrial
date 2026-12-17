@@ -34,7 +34,7 @@ class RentReminderMail extends Mailable
     {
         $i = $this->invoice;
 
-        return Templates::commonVars() + [
+        return Templates::commonVars(\App\Support\Company::profile($i->lessor_id ?? $i->building?->lessor_id)) + [
             'tenant_name' => $i->tenant->name,
             'contact_person' => $i->tenant->contact_person,
             'invoice_no' => $i->invoice_no,

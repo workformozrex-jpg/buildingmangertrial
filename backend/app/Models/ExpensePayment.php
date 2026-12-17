@@ -25,4 +25,10 @@ class ExpensePayment extends BaseModel
     {
         return $this->belongsTo(Partner::class);
     }
+
+    /** Who entered this payment (with created_at as when). */
+    public function recorder(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
 }

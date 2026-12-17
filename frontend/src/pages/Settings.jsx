@@ -24,18 +24,19 @@ export default function Settings() {
       {staffMoney && (
         <Tabs value={tab} onChange={setTab} tabs={[
           { value: 'general', label: 'General' },
+          ...(can.admin ? [{ value: 'companies', label: 'Companies' }] : []),
           { value: 'emails', label: 'Emails' },
           { value: 'formats', label: 'Invoice & agreement formats' },
         ]} />
       )}
       {tab === 'general' && (
         <>
-          {can.admin && <CompanyProfile />}
           {can.admin && <Logins />}
           {can.admin && <Tags />}
           {!can.admin && <p className="muted">Only admins can manage logins and expense tags.</p>}
         </>
       )}
+      {tab === 'companies' && can.admin && <CompanyProfile />}
       {tab === 'emails' && staffMoney && <EmailSettings />}
       {tab === 'formats' && staffMoney && <Formats />}
       {changingPw && (

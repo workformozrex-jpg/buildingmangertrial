@@ -8,6 +8,8 @@ import TenantForm from '../components/TenantForm';
 import LoginForm from '../components/LoginForm';
 import MoveTenant from '../components/MoveTenant';
 import { PartPayModal, PaymentsList } from '../components/PartPay';
+import { viaText } from '../components/money';
+import PaymentHistory, { PaidSummary } from '../components/PaymentHistory';
 import { EmailLog, NoticeModal } from '../components/EmailSettings';
 import HandoverInventory from '../components/HandoverInventory';
 import { Badge, Card, Confirm, Empty, FormModal, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui';
@@ -122,7 +124,7 @@ export default function TenantDetail() {
 }
 
 function RentLedger({ tenant, reload }) {
-  const payments = tenant.invoices.flatMap((i) => i.payments.map((p) => ({ ...p, invoice_no: i.invoice_no })));
+  const payments = tenant.invoices.flatMap((i) => [...i.payments].sort((a, b) => (a.paid_on < b.paid_on ? -1 : a.paid_on > b.paid_on ? 1 : a.id - b.id)).map((p, k) => ({ ...p, invoice_no: i.invoice_no, part: k + 1, parts: i.payments.length })));
   const invoiced = tenant.invoices.filter((i) => i.status !== 'cancelled').reduce((s, i) => s + Number(i.total), 0);
   return (
     <>
@@ -136,10 +138,13 @@ function RentLedger({ tenant, reload }) {
       {payments.length === 0 ? <Empty>No payments yet.</Empty> : (
         <div className="scroll">
           <table className="table stack">
-            <thead><tr><th>Date</th><th>Invoice</th><th>Mode</th><th>Reference</th><th className="num">Amount</th><th className="num">TDS</th></tr></thead>
+            <thead><tr><th>Paid on</th><th>Invoice</th><th className="num">Amount</th><th className="num">TDS</th><th>How</th><th>Received into</th><th>Entered by</th></tr></thead>
             <tbody>
               {payments.sort((a, b) => (a.paid_on < b.paid_on ? 1 : -1)).map((p) => (
-                <tr key={p.id}><td>{fmtDate(p.paid_on)}</td><td>{p.invoice_no}</td><td>{p.mode}</td><td>{p.reference || '—'}</td><td className="num">{inr(p.amount)}</td><td className="num">{inr(p.tds_amount)}</td></tr>
+                <tr key={p.id}><td className="nowrap">{fmtDate(p.paid_on)}</td><td>{p.invoice_no}{p.parts > 1 && <div className="small muted">part {p.part} of {p.parts}</div>}</td>
+                  <td className="num"><strong>{inr(p.amount)}</strong></td><td className="num">{Number(p.tds_amount) ? inr(p.tds_amount) : '—'}</td>
+                  <td>{p.mode || '—'}{p.reference && <div className="small muted">Ref: {p.reference}</div>}</td><td>{viaText(p)}</td>
+                  <td className="small">{p.recorder?.name || '—'}{p.created_at && <div className="muted">{fmtDate(p.created_at)}</div>}</td></tr>
               ))}
             </tbody>
           </table>
@@ -204,6 +209,7 @@ function Electricity({ tenant, reload }) {
                   <td className={`num ${Number(b.balance) > 0 ? 'bad' : ''}`}>{Number(b.balance) > 0 ? inr(b.balance) : '—'}</td>
                   <td>
                     <button className="as-link" title="See payments" onClick={() => setListing(b)}><Badge status={b.status} /></button>
+                    {!b.invoice_id && <PaidSummary paid={b.amount_paid} count={(b.payments || []).length} last={(b.payments || []).map((p) => p.paid_on).sort().at(-1)} onClick={() => setListing(b)} />}
                     {b.status === 'paid' && b.paid_on && <div className="small muted">{fmtDate(b.paid_on)}</div>}
                     {b.invoice_id && <div className="small muted">on rent invoice</div>}
                   </td>
@@ -279,17 +285,8 @@ function Deposit({ tenant, reload }) {
             <div><span>Held now</span><strong>{inr(held)}</strong></div>
           </div>
           <h3>Instalments received</h3>
-          {!receipts.length ? <Empty>Nothing received yet.</Empty> : (
-            <table className="table stack">
-              <thead><tr><th>#</th><th>Date</th><th>Mode</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
-              <tbody>
-                {receipts.map((r, i) => (
-                  <tr key={r.id}><td>{i + 1}</td><td>{fmtDate(r.received_on)}</td><td>{r.mode || '—'}</td><td>{r.reference || '—'}</td><td className="num">{inr(r.amount)}</td>
-                    <td className="row-actions">{can.correct && <button className="btn small ghost danger-text" onClick={async () => { try { await api.delete(`/deposit-receipts/${r.id}`); toast('Instalment deleted.'); reload(); } catch (e) { toast(errorMessage(e), 'bad'); } }}>Delete</button>}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <PaymentHistory total={d.amount} rows={receipts} dateKey="received_on" showSource={false} canDelete={can.correct}
+            onDelete={async (r) => { try { await api.delete(`/deposit-receipts/${r.id}`); toast('Instalment deleted.'); reload(); } catch (e) { toast(errorMessage(e), 'bad'); } }} />
         </>
       )}
       {d?.deductions?.length > 0 && (
@@ -342,6 +339,7 @@ function LeaseTerms({ tenant }) {
   const rows = [
     ['Offices', l.offices.map((o) => `${o.unit_no} (floor ${o.floor}, ${Number(o.carpet_area)} sq ft)`).join(', ')],
     ['Lease period', `${fmtDate(l.start_date)} to ${fmtDate(l.end_date)}`],
+    ...(firstMonth(l) ? [['First month (pro-rata)', firstMonth(l)]] : []),
     ['Lock-in', `${l.lock_in_months} months`],
     ['Monthly rent (base)', inr(l.monthly_rent)],
     ['Rent today (after escalation)', inr(tenant.current_rent)],
@@ -426,4 +424,14 @@ function TenantEmails({ tenant, reload }) {
       {notice && <NoticeModal tenantId={tenant.id} kind={notice} onClose={() => setNotice(null)} onSent={() => setKey((k) => k + 1)} />}
     </>
   );
+}
+
+/** Rent for the first part month: monthly rent ÷ days in that month × days occupied. */
+function firstMonth(l) {
+  const start = String(l.start_date || '').slice(0, 10);
+  if (!start || start.slice(8) === '01') return '';
+  const [y, m, d] = start.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate(), used = days - d + 1, rent = Number(l.monthly_rent);
+  const next = new Date(y, m, 1);
+  return `Rs. ${Math.round(rent).toLocaleString('en-IN')} ÷ ${days} days = Rs. ${(rent / days).toFixed(2)} a day × ${used} days = ${inr(Math.round((rent / days) * used))} for ${fmtDate(start)} to ${fmtDate(`${y}-${String(m).padStart(2, '0')}-${days}`)}; full rent from ${fmtDate(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`)}.`;
 }

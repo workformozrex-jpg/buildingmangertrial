@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth';
-import { buildingDefaults, buildingFields } from '../components/forms';
+import { buildingDefaults, buildingFieldsFor } from '../components/forms';
 import { Badge, Empty, FormModal, Loading, PageHead, useLoad, useToast } from '../components/ui';
 import { inr } from '../utils';
 
@@ -11,6 +11,7 @@ export default function Buildings() {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const { data, loading, reload } = useLoad(() => api.get('/buildings').then((r) => r.data), []);
+  const { data: lessors } = useLoad(() => api.get('/lessors').then((r) => r.data).catch(() => []), []);
 
   return (
     <>
@@ -30,6 +31,7 @@ export default function Buildings() {
                   <div>
                     <h2>{b.name}</h2>
                     <div className="muted small">{b.code} · {b.city} · {b.total_floors} floors</div>
+                    {lessors?.length > 1 && b.lessor && <div className="small">{b.lessor.name}</div>}
                   </div>
                   {b.status !== 'active' && <Badge status={b.status} />}
                 </div>
@@ -54,7 +56,7 @@ export default function Buildings() {
       )}
 
       {adding && (
-        <FormModal title="Add building" fields={buildingFields} initial={buildingDefaults} wide
+        <FormModal title="Add building" fields={buildingFieldsFor(lessors)} initial={{ ...buildingDefaults, lessor_id: lessors?.find((l) => l.is_default)?.id }} wide
           onSubmit={async (v) => { await api.post('/buildings', v); toast('Building added.'); reload(); }}
           onClose={() => setAdding(false)} />
       )}

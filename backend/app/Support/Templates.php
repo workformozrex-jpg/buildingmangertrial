@@ -155,9 +155,9 @@ This message contains confidential information and is intended only for the indi
     }
 
     /** Values shared by every email. */
-    public static function commonVars(): array
+    public static function commonVars(?array $c = null): array
     {
-        $c = Company::profile();
+        $c ??= Company::profile();
 
         return [
             'company_name' => mb_strtoupper($c['legal_name']),

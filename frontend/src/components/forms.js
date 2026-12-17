@@ -12,6 +12,14 @@ const SPACE_TYPES = [
   { value: 'floor', label: 'Full floor' },
 ];
 
+/** Building form with "Owned by" (one of our companies) when there is more than one company. */
+export const buildingFieldsFor = (lessors) => [
+  buildingFields[0],
+  ...(lessors && lessors.length > 1 ? [{ name: 'lessor_id', label: 'Owned by (company)', type: 'select', required: true, options: lessors.map((l) => ({ value: l.id, label: l.name })),
+    help: "This company's name, GSTIN, bank, stamp and invoice series go on the building's invoices and rent agreements." }] : []),
+  ...buildingFields.slice(1),
+];
+
 export const buildingFields = [
   { section: 'Building' },
   { name: 'name', label: 'Building name', required: true, half: true },
@@ -135,6 +143,7 @@ export function expenseFields({ buildings, tags, vendors, offices, sources, valu
     { name: 'office_id', label: 'For office', type: 'select', half: true, options: offices.map((o) => ({ value: o.id, label: o.unit_no })), hidden: offices.length === 0 },
     { section: isEdit ? null : 'Payment', hidden: isEdit },
     { name: 'payment_status', label: 'Payment', type: 'select', required: true, half: true, hidden: isEdit,
+      help: 'Every expense is checked and approved by an admin before it counts in the accounts. A payment entered here is recorded when it is approved.',
       options: [{ value: 'unpaid', label: 'Not paid yet' }, { value: 'partly_paid', label: 'Part paid now' }, { value: 'paid', label: 'Paid in full' }] },
     { name: 'paid_now', label: 'Amount paid now (₹)', type: 'money', required: true, half: true, hidden: isEdit || st !== 'partly_paid',
       help: total ? `Bill total ₹${total.toLocaleString('en-IN')}. The rest stays due; pay it later with "Pay".` : '' },

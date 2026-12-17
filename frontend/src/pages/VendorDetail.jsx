@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../auth';
+import { PaidSummary } from '../components/PaymentHistory';
+import { Approval } from '../components/ExpensesPanel';
 import { BillPaymentsModal, BillPayModal, paidByText } from '../components/BillPayments';
 import { Badge, Card, Empty, Loading, PageHead, useLoad } from '../components/ui';
 import { fmtDate, inr } from '../utils';
@@ -76,14 +78,14 @@ export default function VendorDetail() {
                 <tr key={b.id}>
                   <td className="nowrap">{fmtDate(b.expense_date)}</td>
                   <td>{b.building?.name}{b.office && <span className="muted small"> · {b.office.unit_no}</span>}</td>
-                  <td>{b.description}</td>
+                  <td>{b.description}{b.approval_status !== 'approved' && <div className="small"><Approval e={b} /></div>}</td>
                   <td>{b.tags.map((x) => <span key={x.id} className="tag" style={{ background: x.color }}>{x.name}</span>)}</td>
                   <td className="num">{inr(b.total)}</td>
                   <td className="num">{inr(b.amount_paid)}</td>
                   <td className={`num ${Number(b.balance) > 0 ? 'bad' : ''}`}>{Number(b.balance) > 0 ? inr(b.balance) : '—'}</td>
-                  <td><button className="as-link" onClick={() => setPayments(b)}><Badge status={b.payment_status} /></button></td>
+                  <td><button className="as-link" onClick={() => setPayments(b)}><Badge status={b.payment_status} /></button><PaidSummary paid={b.amount_paid} count={(b.payments || []).length} last={(b.payments || []).map((p) => p.paid_on).sort().at(-1)} onClick={() => setPayments(b)} /></td>
                   <td className="small">{paidByText(b)}</td>
-                  <td className="row-actions">{can.money && Number(b.balance) > 0 && <button className="btn small primary" onClick={() => setPaying(b)}>{Number(b.amount_paid) > 0 ? 'Pay rest' : 'Pay'}</button>}</td>
+                  <td className="row-actions">{can.money && b.approval_status === 'approved' && Number(b.balance) > 0 && <button className="btn small primary" onClick={() => setPaying(b)}>{Number(b.amount_paid) > 0 ? 'Pay rest' : 'Pay'}</button>}</td>
                 </tr>
               ))}
             </tbody>

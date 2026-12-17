@@ -47,10 +47,11 @@ class ContactController extends ApiController
         }
 
         $bills = $contact->expenses()->whereIn('building_id', $ids)
-            ->with(['building:id,name', 'office:id,unit_no', 'tags:id,name,color', 'documents', 'payments.bankAccount:id,name', 'payments.partner:id,name'])
+            ->with(['building:id,name', 'office:id,unit_no', 'tags:id,name,color', 'documents', 'payments.bankAccount:id,name', 'payments.partner:id,name', 'payments.recorder:id,name', 'creator:id,name', 'approver:id,name'])
             ->orderByDesc('expense_date')->orderByDesc('id')->get();
 
         $row['bills'] = $bills;
+        $bills = $bills->where('approval_status', 'approved'); // totals count approved bills only
         $row['bill_totals'] = [
             'count' => $bills->count(),
             'billed' => round($bills->sum('total'), 2),

@@ -19,7 +19,7 @@ class InvoiceController extends ApiController
 
     public function index(Request $request)
     {
-        $q = Invoice::with(['tenant:id,name,company_id', 'building:id,name,code', 'lease.offices:id,unit_no'])
+        $q = Invoice::with(['tenant:id,name,company_id', 'building:id,name,code', 'lease.offices:id,unit_no'])->withCount('payments')->withMax('payments', 'paid_on')
             ->whereIn('building_id', $this->buildingIds($request))
             ->when($request->building_id, fn ($q, $v) => $q->where('building_id', $v))
             ->when($request->tenant_id, fn ($q, $v) => $q->where('tenant_id', $v))
@@ -42,7 +42,7 @@ class InvoiceController extends ApiController
     {
         $this->ensureBuilding($request, $invoice->building_id);
 
-        return $invoice->load(['lines', 'payments.bankAccount:id,name', 'payments.partner:id,name', 'tenant', 'building:id,name,code,owner_name', 'lease.offices:id,unit_no']);
+        return $invoice->load(['lines', 'payments.bankAccount:id,name', 'payments.partner:id,name', 'payments.recorder:id,name', 'tenant', 'building:id,name,code,owner_name', 'lease.offices:id,unit_no']);
     }
 
     /** Manual invoice, e.g. a one-off charge. */
@@ -146,7 +146,7 @@ class InvoiceController extends ApiController
         $data = $this->moneySource($data, $invoice->building_id) + $data;
         $this->service->recordPayment($invoice, $data, $request->user());
 
-        return $invoice->fresh(['payments', 'lines']);
+        return $invoice->fresh(['payments.recorder:id,name', 'lines']);
     }
 
     public function destroyPayment(Request $request, Payment $payment)
@@ -159,6 +159,6 @@ class InvoiceController extends ApiController
         }
         $invoice->recalculate();
 
-        return $invoice->fresh('payments');
+        return $invoice->fresh('payments.recorder:id,name');
     }
 }

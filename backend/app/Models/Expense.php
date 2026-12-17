@@ -11,9 +11,26 @@ class Expense extends BaseModel
     protected $fillable = [
         'building_id', 'office_id', 'vendor_id', 'expense_date', 'description', 'amount', 'gst_amount', 'amount_paid',
         'payment_status', 'payment_mode', 'bank_account_id', 'partner_id', 'created_by',
+        'approval_status', 'approved_by', 'approved_at', 'rejection_reason', 'pending_payment',
     ];
 
-    protected $casts = ['expense_date' => 'date', 'amount' => 'decimal:2', 'gst_amount' => 'decimal:2', 'amount_paid' => 'decimal:2'];
+    protected $casts = ['expense_date' => 'date', 'amount' => 'decimal:2', 'gst_amount' => 'decimal:2', 'amount_paid' => 'decimal:2', 'approved_at' => 'datetime', 'pending_payment' => 'array'];
+
+    /** Only approved expenses count in ledgers, reports and totals. */
+    public function scopeApproved($q)
+    {
+        return $q->where('expenses.approval_status', 'approved');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
 
     protected $appends = ['total', 'balance'];
 

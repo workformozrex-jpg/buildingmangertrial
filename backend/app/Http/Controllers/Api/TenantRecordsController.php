@@ -35,7 +35,7 @@ class TenantRecordsController extends ApiController
             $bill->recalculate();
         });
 
-        return $bill->fresh('payments');
+        return $bill->fresh(['payments.recorder:id,name', 'payments.bankAccount:id,name', 'payments.partner:id,name']);
     }
 
     public function destroyElectricity(Request $request, ElectricityBill $bill)
@@ -66,7 +66,7 @@ class TenantRecordsController extends ApiController
         $bill->payments()->create($this->moneySource($data, $buildingId) + $data + ['recorded_by' => $request->user()->id]);
         $bill->recalculate();
 
-        return $bill->fresh('payments');
+        return $bill->fresh(['payments.recorder:id,name', 'payments.bankAccount:id,name', 'payments.partner:id,name']);
     }
 
     public function destroyElectricityPayment(Request $request, ElectricityPayment $payment)
@@ -77,7 +77,7 @@ class TenantRecordsController extends ApiController
         $payment->delete();
         $bill->recalculate();
 
-        return $bill->fresh('payments');
+        return $bill->fresh(['payments.recorder:id,name', 'payments.bankAccount:id,name', 'payments.partner:id,name']);
     }
 
     /** The agreed deposit, deductions and refund. Money received is added with storeDepositReceipt. */
@@ -123,7 +123,7 @@ class TenantRecordsController extends ApiController
             return $deposit;
         });
 
-        return $deposit->fresh('receipts');
+        return $deposit->fresh('receipts.recorder:id,name');
     }
 
     /** Deposit received in instalments. */
@@ -142,7 +142,7 @@ class TenantRecordsController extends ApiController
         $deposit->receipts()->create($data + ['recorded_by' => $request->user()->id]);
         $deposit->recalculate();
 
-        return $deposit->fresh('receipts');
+        return $deposit->fresh('receipts.recorder:id,name');
     }
 
     public function destroyDepositReceipt(Request $request, DepositReceipt $receipt)
@@ -152,7 +152,7 @@ class TenantRecordsController extends ApiController
         $receipt->delete();
         $deposit->recalculate();
 
-        return $deposit->fresh('receipts');
+        return $deposit->fresh('receipts.recorder:id,name');
     }
 
     private function electricityData(Request $request, Tenant $tenant): array

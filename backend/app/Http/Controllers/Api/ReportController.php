@@ -50,7 +50,7 @@ class ReportController extends ApiController
 
         $tds = (float) Payment::whereHas('invoice', fn ($q) => $q->whereIn('building_id', $ids))->whereBetween('paid_on', [$from, $to])->sum('tds_amount');
         $collected = (float) Payment::whereHas('invoice', fn ($q) => $q->whereIn('building_id', $ids))->whereBetween('paid_on', [$from, $to])->sum('amount');
-        $expenses = Expense::whereIn('building_id', $ids)->whereBetween('expense_date', [$from, $to]);
+        $expenses = Expense::approved()->whereIn('building_id', $ids)->whereBetween('expense_date', [$from, $to]);
 
         return [
             'from' => $from->toDateString(),
@@ -109,7 +109,7 @@ class ReportController extends ApiController
     public function expensesCsv(Request $request): StreamedResponse
     {
         [$from, $to, $ids] = $this->filters($request);
-        $rows = Expense::with(['building:id,name', 'vendor:id,name,gstin,pan', 'tags:id,name', 'office:id,unit_no'])
+        $rows = Expense::approved()->with(['building:id,name', 'vendor:id,name,gstin,pan', 'tags:id,name', 'office:id,unit_no'])
             ->whereIn('building_id', $ids)->whereBetween('expense_date', [$from, $to])->orderBy('expense_date')->get();
 
         return $this->csv('expenses', ['Date', 'Building', 'Office', 'Description', 'Tags', 'Vendor', 'Vendor GSTIN', 'Vendor PAN', 'Amount', 'GST', 'Total', 'Paid so far', 'Due', 'Status', 'Mode'],

@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import DocumentsPanel from '../components/DocumentsPanel';
 import ExpensesPanel from '../components/ExpensesPanel';
 import BuildingLedger from '../components/BuildingLedger';
-import { buildingFields, officeFields } from '../components/forms';
+import { buildingFieldsFor, officeFields } from '../components/forms';
 import { InvoiceTable, NewInvoiceModal } from '../components/invoices';
 import TenantForm from '../components/TenantForm';
 import OfficePhotos from '../components/OfficePhotos';
@@ -20,6 +20,7 @@ export default function BuildingDetail() {
   const [tab, setTab] = useState(sp.get('tab') || 'offices');
   const [editing, setEditing] = useState(false);
   const { data: b, loading, error, reload } = useLoad(() => api.get(`/buildings/${id}`).then((r) => r.data), [id]);
+  const { data: lessors } = useLoad(() => api.get('/lessors').then((r) => r.data).catch(() => []), []);
 
   if (loading && !b) return <Loading />;
   if (error) return <div className="form-error">{error}</div>;
@@ -28,7 +29,7 @@ export default function BuildingDetail() {
   return (
     <>
       <div className="crumbs"><Link to="/buildings">Buildings</Link> / {b.name}</div>
-      <PageHead title={b.name} sub={`${b.code} · ${b.address}, ${b.city}, ${b.state} ${b.pincode || ''}`}>
+      <PageHead title={b.name} sub={`${b.code} · ${b.address}, ${b.city}, ${b.state} ${b.pincode || ''}${b.lessor ? ` · Owned by ${b.lessor.name}` : ''}`}>
         {can.admin && <button className="btn" onClick={() => setEditing(true)}>Edit building</button>}
       </PageHead>
 
@@ -61,7 +62,7 @@ export default function BuildingDetail() {
       </div>
 
       {editing && (
-        <FormModal title="Edit building" fields={buildingFields} initial={b} wide
+        <FormModal title="Edit building" fields={buildingFieldsFor(lessors)} initial={b} wide
           onSubmit={async (v) => { await api.put(`/buildings/${b.id}`, v); toast('Building saved.'); reload(); }}
           onClose={() => setEditing(false)} />
       )}
