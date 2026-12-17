@@ -45,7 +45,11 @@ class InvoicePolicyTest extends TestCase
         $this->assertNotNull($issuedAt);
         $this->assertDatabaseHas('reminder_logs', ['invoice_id' => $invoice->id, 'status' => 'failed']);
 
-        Mail::fake();
+        // The mail server is back: the same invoice is emailed again.
+        $pending = \Mockery::mock();
+        $pending->shouldReceive('cc')->andReturnSelf();
+        $pending->shouldReceive('send')->once();
+        Mail::shouldReceive('to')->once()->andReturn($pending);
         $this->travel(5)->minutes();
         $this->assertTrue($this->billing->send($invoice->fresh()));
         $invoice->refresh();
