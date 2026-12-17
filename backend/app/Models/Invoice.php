@@ -10,7 +10,7 @@ class Invoice extends BaseModel
     protected $fillable = [
         'building_id', 'lessor_id', 'tenant_id', 'lease_id', 'kind', 'invoice_no', 'period_start', 'period_end', 'issue_date',
         'due_date', 'subtotal', 'gst_amount', 'total', 'amount_paid', 'balance', 'status', 'is_auto',
-        'sent_at', 'notes',
+        'sent_at', 'email_status', 'emailed_at', 'notes',
     ];
 
     protected $casts = [
@@ -19,6 +19,7 @@ class Invoice extends BaseModel
         'issue_date' => 'date',
         'due_date' => 'date',
         'sent_at' => 'datetime',
+        'emailed_at' => 'datetime',
         'is_auto' => 'boolean',
         'subtotal' => 'decimal:2',
         'gst_amount' => 'decimal:2',

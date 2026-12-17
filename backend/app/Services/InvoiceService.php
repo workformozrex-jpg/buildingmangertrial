@@ -258,7 +258,7 @@ class InvoiceService
 
     /**
      * Email several invoices of one tenant in a single message (e.g. rent for December + electricity for November),
-     * each attached as a PDF, and mark them sent.
+     * each attached as a PDF. Drafts become issued even if the email fails; email_status records the delivery.
      *
      * @param  Invoice[]  $invoices
      */
@@ -278,10 +278,16 @@ class InvoiceService
         }
 
         foreach ($invoices as $invoice) {
+            // Issuing and emailing are separate: the invoice is issued either way (it has its number and is due),
+            // and email_status says whether this email reached the mail server. A failed one can be sent again.
             if ($invoice->status === 'draft') {
                 $invoice->status = 'sent';
             }
-            $invoice->sent_at = now();
+            $invoice->sent_at ??= now(); // issued at (first time only)
+            $invoice->email_status = $ok ? 'sent' : 'failed';
+            if ($ok) {
+                $invoice->emailed_at = now();
+            }
             $invoice->save();
             $invoice->recalculate();
             ReminderLog::record([

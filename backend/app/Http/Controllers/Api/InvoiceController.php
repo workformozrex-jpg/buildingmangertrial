@@ -72,7 +72,7 @@ class InvoiceController extends ApiController
         abort_if($invoice->status === 'cancelled', 422, 'Invoice is cancelled.');
         $ok = $this->service->send($invoice);
 
-        return ['sent' => $ok, 'invoice' => $invoice->fresh(), 'message' => $ok ? 'Invoice emailed to tenant.' : 'Invoice marked sent, but the email failed. Check mail settings.'];
+        return ['sent' => $ok, 'invoice' => $invoice->fresh(), 'message' => $ok ? 'Invoice emailed to tenant.' : 'The invoice is issued, but the email failed. Check Settings → Emails → Mail server, then use Email again.'];
     }
 
     /** Raise the electricity tax invoice now for all electricity bills still due (instead of waiting for the monthly run). */

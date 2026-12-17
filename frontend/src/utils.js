@@ -41,7 +41,7 @@ export const STATUS_LABEL = {
   notice: 'Notice period',
   maintenance: 'Under maintenance',
   draft: 'Draft',
-  sent: 'Sent',
+  sent: 'Issued',
   partly_paid: 'Partly paid',
   paid: 'Paid',
   overdue: 'Overdue',

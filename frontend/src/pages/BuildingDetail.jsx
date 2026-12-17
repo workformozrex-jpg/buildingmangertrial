@@ -270,7 +270,7 @@ function BuildingInvoices({ buildingId }) {
 }
 
 export function StatusFilter({ value, onChange }) {
-  const items = [['all', 'All'], ['draft', 'Draft'], ['sent', 'Sent'], ['overdue', 'Overdue'], ['partly_paid', 'Partly paid'], ['paid', 'Paid'], ['this_month', 'This month'], ['cancelled', 'Cancelled']];
+  const items = [['all', 'All'], ['draft', 'Draft'], ['sent', 'Issued'], ['overdue', 'Overdue'], ['partly_paid', 'Partly paid'], ['paid', 'Paid'], ['this_month', 'This month'], ['cancelled', 'Cancelled']];
   return (
     <div className="seg">
       {items.map(([v, t]) => <button key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{t}</button>)}

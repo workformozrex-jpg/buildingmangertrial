@@ -220,6 +220,7 @@ so page refreshes work (nginx: `try_files $uri /index.html;`).
 | **Expense approval** | Every expense lodged by a manager or accountant waits for an **admin to approve** it. The list shows who lodged it and when, and who approved (or rejected, with the reason) and when. Until approved it is not counted in totals, ledgers or reports and cannot be paid; a payment entered when lodging is recorded on approval. An admin's own entries are approved at once with their name and time. Approved expenses can be changed or deleted by an admin only. |
 | **Part payments** | Every rent / electricity invoice, maintenance bill and deposit shows **"₹X paid in N parts · last dd-mm-yyyy"** under its status. Click it for the full history: date paid, amount, TDS, mode and reference, received into / paid from, **who entered it and when**, and what was still due after each part. |
 | **First month pro-rata** | When a lease starts mid-month, the first invoice is monthly rent ÷ days in that month × days occupied (e.g. ₹300 ÷ 30 = ₹10 a day × 19 days = ₹190 from 12 Nov), with the working printed on the invoice line; full rent from the 1st of the next month. The tenant's Lease terms show the same calculation. |
+| **Invoice numbers & email status** | Invoice numbers are unique **within each company** (each GSTIN keeps its own series), so two companies may both have `Inv/26-27/12/001`. Issuing and emailing are separate: an invoice is **Issued** (it has its number and is due) even if the email fails; the invoice list then shows **Email failed** with **Retry email**, which re-sends without raising a new invoice. |
 | **Tenant contacts** | A main contact (invoices go to their email) plus any number of other contact persons (**+ Add contact person**: name, designation, phone, email). Tick **Copy on invoices** to send them a copy of invoices and reminders. |
 | **Part payments** | Rent invoices, electricity bills, maintenance bills and security deposits can all be paid in parts — two, three or more times — each with its date, mode and reference (rent, electricity and bills also record which bank account or partner got or paid the money). Statuses: Unpaid / Partly paid / Paid, with what is still due. Electricity still due goes on the next rent invoice. |
 | **Amounts** | Every money field takes whole rupees only, never negative (no paise, no minus sign), checked in the form and again on the server. Partner adjustments choose a direction instead of a minus sign. |
@@ -308,3 +309,7 @@ POST   /tenants/{id}/move   (building_id, office_ids, move_date, monthly_rent, c
 - Online rent payment links (UPI / Razorpay) and a tenant self-service portal
 - Late fees are stored on the lease and shown on it, but not added to invoices automatically
 - Tally / accounting export (all lists can be filtered; add CSV export as needed)
+
+## Tests
+
+`bash tests/run.sh` runs the Laravel API tests on a throwaway MySQL database (Docker), the frontend unit tests and Chromium browser tests; see `TESTING.md`. `bash tests/run.sh api` runs only the backend tests. GitHub Actions runs the same on every push.

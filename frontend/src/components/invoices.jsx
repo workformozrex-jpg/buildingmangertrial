@@ -20,7 +20,7 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
   async function act(fn, okText) {
     try {
       const r = await fn();
-      toast(r?.data?.message || okText);
+      toast(r?.data?.message || okText, r?.data?.sent === false ? 'bad' : undefined);
       onChanged?.();
     } catch (e) {
       toast(errorMessage(e), 'bad');
@@ -58,7 +58,7 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
                   <td className="num">{inr(inv.total)}</td>
                   <td className="nowrap">{fmtDate(inv.due_date)}{late && <div className="small bad">{-daysFromToday(inv.due_date)} days late</div>}</td>
                   <td className="num">{inr(inv.balance)}</td>
-                  <td><Badge status={inv.status} /><PaidSummary paid={inv.amount_paid} count={inv.payments_count} last={inv.payments_max_paid_on} onClick={() => setViewing(inv.id)} /></td>
+                  <td><Badge status={inv.status} /><EmailState inv={inv} /><PaidSummary paid={inv.amount_paid} count={inv.payments_count} last={inv.payments_max_paid_on} onClick={() => setViewing(inv.id)} /></td>
                   <td className="row-actions">
                     <button className="btn small ghost" onClick={() => downloadFile(`/invoices/${inv.id}/pdf`, pdfName(inv), true).catch((e) => toast(errorMessage(e), 'bad'))}>PDF</button>
                     {can.money && inv.status === 'draft' && (
@@ -71,7 +71,7 @@ export function InvoiceTable({ rows, onChanged, showBuilding = true, showTenant 
                       </>
                     )}
                     {can.money && ['sent', 'partly_paid', 'overdue', 'paid'].includes(inv.status) && (
-                      <button className="btn small ghost" title="Email this invoice to the tenant again" onClick={() => act(() => api.post(`/invoices/${inv.id}/send`), 'Invoice emailed again.')}>Email again</button>
+                      <button className={`btn small ${inv.email_status === 'failed' ? 'primary' : 'ghost'}`} title="Email this invoice to the tenant again" onClick={() => act(() => api.post(`/invoices/${inv.id}/send`), 'Invoice emailed again.')}>{inv.email_status === 'failed' ? 'Retry email' : inv.email_status ? 'Email again' : 'Email'}</button>
                     )}
                     {can.correct && !['cancelled', 'paid'].includes(inv.status) && Number(inv.amount_paid) === 0 && (
                       <button className="btn small ghost danger-text" onClick={() => setCancelling(inv)}>Cancel</button>
@@ -203,4 +203,12 @@ export function NewInvoiceModal({ tenants, tenantId, onClose, onSaved }) {
       )}
     </FormModal>
   );
+}
+
+/** Whether the invoice email went out: issued and emailed are separate. */
+export function EmailState({ inv }) {
+  if (inv.status === 'draft' || inv.status === 'cancelled') return null;
+  if (inv.email_status === 'failed') return <div className="small bad" title="The invoice is issued but the email did not go. Check the mail server, then Retry email.">Email failed</div>;
+  if (inv.email_status === 'sent') return <div className="small muted">Emailed {fmtDate(inv.emailed_at)}</div>;
+  return <div className="small muted">Not emailed</div>;
 }
