@@ -55,3 +55,6 @@ export const waLink = (text) => `https://wa.me/${SITE.whatsapp}?text=${encodeURI
 export const mapsLink = (q = SITE.mapsQuery) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 export const mapsEmbed = (q = SITE.mapsQuery) => `https://www.google.com/maps?q=${encodeURIComponent(q)}&output=embed`;
 export const sqft = (n) => `${Number(n || 0).toLocaleString('en-IN')} sq ft`;
+
+/** The branded rent agreement generator (a static page in frontend/public). */
+export const GENERATOR_URL = '/rent-agreement-generator.html';

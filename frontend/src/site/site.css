@@ -203,3 +203,10 @@
 .s-copy .powered-by a { color: var(--gold); display: inline; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) { .site * { transition: none !important; } }
+
+/* Rent agreement generator band */
+.s-gen { background: #fff; border-bottom: 1px solid var(--line); }
+.s-gen-in { display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.s-gen-in > div { flex: 1 1 420px; }
+.s-gen-in p { color: var(--muted); max-width: 70ch; margin: 8px 0 0; }
+.s-gen .s-h2 { margin: 0; }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import OfficeCard from './OfficeCard';
-import { AMENITIES, FEATURES, SITE, WHY_US, mapsEmbed, mapsLink } from './siteConfig';
+import { AMENITIES, FEATURES, GENERATOR_URL, SITE, WHY_US, mapsEmbed, mapsLink } from './siteConfig';
 import { usePublicOffices } from './usePublicOffices';
 
 export default function Home() {
@@ -20,6 +20,7 @@ export default function Home() {
             <div className="s-actions">
               <Link className="s-btn big" to="/offices">See offices available now</Link>
               <Link className="s-btn big ghost-light" to="/contact">Book a visit</Link>
+              <a className="s-btn big gold" href={GENERATOR_URL}>Rent agreement generator</a>
             </div>
             <ul className="s-hero-stats">
               <li><b>{loading ? '…' : offices.length}</b><span>offices available now</span></li>
@@ -38,6 +39,17 @@ export default function Home() {
               <div className="s-hero-emblem"><img src="/logo.jpg" alt={`${SITE.name} — ${SITE.tagline}`} /></div>
             )}
           </div>
+        </div>
+      </section>
+
+      <section className="s-band s-gen">
+        <div className="s-wrap s-gen-in">
+          <div>
+            <p className="s-eyebrow">Moving in?</p>
+            <h2 className="s-h2">Prepare your rent agreement online</h2>
+            <p>Fill in the company, rent, deposit and lease dates, list what is handed over with the office, and download a ready Word agreement in our standard format — amounts in words, lease end date and deposit balance worked out for you.</p>
+          </div>
+          <a className="s-btn big gold" href={GENERATOR_URL}>Open the rent agreement generator →</a>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth';
-import { SITE } from './siteConfig';
+import { SITE, GENERATOR_URL } from './siteConfig';
 import PoweredBy from '../components/PoweredBy';
 import './site.css';
 
@@ -33,6 +33,7 @@ export default function SiteLayout() {
             <NavLink to="/" end>Home</NavLink>
             <NavLink to="/offices">Available offices</NavLink>
             <NavLink to="/about">About us</NavLink>
+            <a href={GENERATOR_URL}>Rent agreement</a>
             <NavLink to="/contact">Contact</NavLink>
             <a className="s-call" href={SITE.phoneHref}>Call 24×7</a>
             <Link className="s-login" to={appHref}>{user ? 'Open app' : 'Login'}</Link>
@@ -56,6 +57,7 @@ export default function SiteLayout() {
             <Link to="/offices">Available offices</Link>
             <Link to="/about">About us</Link>
             <Link to="/contact">Contact</Link>
+            <a href={GENERATOR_URL}>Rent agreement generator</a>
             <Link to="/login">Tenant & staff login</Link>
           </div>
           <div>
